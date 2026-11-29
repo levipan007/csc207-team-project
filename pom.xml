@@ -54,6 +54,15 @@
                 <executions>
                     <execution>
                         <goals><goal>prepare-agent</goal></goals>
+                        <configuration>
+                            <!-- Only our classes; JDK internals (e.g. java.net.http) break on newer JDKs. -->
+                            <excludes>
+                                <exclude>jdk/**</exclude>
+                                <exclude>java/**</exclude>
+                                <exclude>sun/**</exclude>
+                                <exclude>com/sun/**</exclude>
+                            </excludes>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>coverage-report</id>

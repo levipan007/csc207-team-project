@@ -3,12 +3,7 @@ package data_access;
 import entity.MenuItem;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import use_case.menu_management.add_menu_item.AddMenuItemDataAccessInterface;
-import use_case.menu_management.archive_menu_item.ArchiveMenuItemDataAccessInterface;
-import use_case.menu_management.change_availability.ChangeAvailabilityDataAccessInterface;
-import use_case.menu_management.edit_menu_item.EditMenuItemDataAccessInterface;
 import use_case.shared.DataAccessException;
-import use_case.menu_management.view_menu.ViewMenuDataAccessInterface;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,9 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /** Stores immutable menu snapshots in menu.json, re-reading on every operation. */
-public final class JsonMenuDataAccessObject implements AddMenuItemDataAccessInterface,
-        EditMenuItemDataAccessInterface, ArchiveMenuItemDataAccessInterface,
-        ChangeAvailabilityDataAccessInterface, ViewMenuDataAccessInterface {
+public final class JsonMenuDataAccessObject implements MenuDataAccess {
     private final Path path;
     private final Object lock;
 

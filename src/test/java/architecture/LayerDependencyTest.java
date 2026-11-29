@@ -23,13 +23,13 @@ class LayerDependencyTest {
     void useCasesOnlyKnowInnerContractsAndEntities() throws IOException {
         assertForbiddenImports("use_case", List.of("interface_adapter.", "view.", "data_access.",
                 "app.", "audio.", "javax.swing.", "java.awt.", "org.json.", "java.nio.file.", "java.io.",
-                "javax.sound.", "javax.crypto."));
+                "javax.sound.", "javax.crypto.", "java.net.http."));
     }
 
     @Test
     void interfaceAdaptersDoNotDependOnConcreteViewsOrPersistence() throws IOException {
         assertForbiddenImports("interface_adapter", List.of("view.", "data_access.", "app.",
-                "javax.swing.", "java.awt.", "org.json."));
+                "javax.swing.", "java.awt.", "org.json.", "java.net.http."));
     }
 
     @Test
