@@ -1,7 +1,12 @@
 package app;
 
+import data_access.analysis.RankItemDataAccessObject;
+import interface_adapter.analysis.RankItemController;
+import interface_adapter.analysis.RankItemPresenter;
+import interface_adapter.analysis.RankItemViewModel;
 import java.util.Objects;
 import javax.swing.JTabbedPane;
+import use_case.analysis.RankItemInteractor;
 import view.analysis.AnalyticsView;
 
 /**
@@ -19,6 +24,10 @@ public final class AnalysisModule implements AppModule {
 
     @Override
     public void addTabs(JTabbedPane tabs) {
-        tabs.addTab("Analysis", new AnalyticsView());
+        final RankItemViewModel viewModel = new RankItemViewModel();
+        final RankItemPresenter presenter = new RankItemPresenter();
+        final RankItemInteractor interactor = new RankItemInteractor(new RankItemDataAccessObject(), presenter);
+        final RankItemController controller = new RankItemController(interactor);
+        tabs.addTab("Analysis", new AnalyticsView(viewModel, controller));
     }
 }
