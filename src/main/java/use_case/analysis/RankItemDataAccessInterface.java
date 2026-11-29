@@ -6,6 +6,6 @@ import java.util.List;
 
 /** Data access needed by the rank items use case. */
 public interface RankItemDataAccessInterface {
-    /** Returns the completed sales made between start and end. */
-    List<CompletedSale> getSalesData(LocalDateTime start, LocalDateTime end);
+    /** Returns the truck's completed sales made since start. */
+    List<CompletedSale> getSalesData(String truckId, LocalDateTime start);
 }

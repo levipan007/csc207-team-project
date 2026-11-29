@@ -21,6 +21,7 @@ public final class RankItemInteractor implements RankItemInputBoundary {
         SortRanking sorting = inputData.getSorting();
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startDate = now.minus(Period.parse(timePeriod));
-        List<CompletedSale> sales = dataAccess.getSalesData(startDate, now);
+        List<CompletedSale> sales = dataAccess.getSalesData(inputData.getTruckId(),
+         startDate);
     }
 }

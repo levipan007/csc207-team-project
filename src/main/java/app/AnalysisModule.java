@@ -26,8 +26,8 @@ public final class AnalysisModule implements AppModule {
     public void addTabs(JTabbedPane tabs) {
         final RankItemViewModel viewModel = new RankItemViewModel();
         final RankItemPresenter presenter = new RankItemPresenter();
-        final RankItemInteractor interactor = new RankItemInteractor(new RankItemDataAccessObject(), presenter);
-        final RankItemController controller = new RankItemController(interactor);
+        final RankItemInteractor interactor = new RankItemInteractor(new RankItemDataAccessObject(context.getSalesDataAccess()), presenter);
+        final RankItemController controller = new RankItemController(interactor, context.getSession());
         tabs.addTab("Analysis", new AnalyticsView(viewModel, controller));
     }
 }
