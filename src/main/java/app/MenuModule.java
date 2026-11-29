@@ -1,6 +1,6 @@
 package app;
 
-import data_access.JsonMenuDataAccessObject;
+import data_access.MenuDataAccess;
 import interface_adapter.menu_management.add_menu_item.AddMenuItemController;
 import interface_adapter.menu_management.add_menu_item.AddMenuItemPresenter;
 import interface_adapter.menu_management.archive_menu_item.ArchiveMenuItemController;
@@ -42,7 +42,7 @@ public final class MenuModule implements AppModule {
     @Override
     public void addTabs(JTabbedPane tabs) {
         final CurrentSession session = context.getSession();
-        final JsonMenuDataAccessObject menuDataAccess = context.getMenuDataAccess();
+        final MenuDataAccess menuDataAccess = context.getMenuDataAccess();
         final MenuViewModel menuViewModel = new MenuViewModel();
         final SalesSummaryViewModel salesViewModel = new SalesSummaryViewModel();
 

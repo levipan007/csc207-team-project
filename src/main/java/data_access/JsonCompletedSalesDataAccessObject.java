@@ -4,7 +4,6 @@ import entity.CompletedSale;
 import entity.SaleLine;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import use_case.menu_management.view_sales_summary.ViewSalesSummaryDataAccessInterface;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /** Reads completed-sales.json; order creation belongs to the ordering feature. */
-public final class JsonCompletedSalesDataAccessObject implements ViewSalesSummaryDataAccessInterface {
+public final class JsonCompletedSalesDataAccessObject implements CompletedSalesDataAccess {
     private final Path path;
     private final Object lock;
 

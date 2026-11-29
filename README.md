@@ -53,6 +53,27 @@ A missing completed-sales file produces an empty report. No sales are invented.
 For the documented sample fixture and integration instructions, see
 [Levi's module guide](docs/levi-menu-module.md).
 
+## Cloud storage (Supabase)
+
+The menu and completed sales can also be stored in Supabase, through its REST API.
+The app uses Java's built-in HTTP client, so there is no extra dependency.
+
+1. In the Supabase SQL editor, run [`supabase/schema.sql`](supabase/schema.sql).
+   It creates `menu_items`, `completed_sales` and `sale_lines`. It also creates
+   suggested `trucks`, `owners`, `orders` and `order_items` tables, which each
+   area's owner can change.
+2. Copy `.env.example` to `.env` (git-ignored) and fill in `SUPABASE_URL` and
+   `SUPABASE_ANON_KEY` from Project Settings > API. Environment variables with
+   the same names also work.
+3. Run `mvn exec:java`. When credentials are found the app uses Supabase, and it
+   prints which storage it chose. Use `--storage json` or `--storage supabase` to
+   pick one explicitly.
+
+The Row Level Security policies in the schema are for development only. They let
+anyone with the anon key read and write every row, and we should tighten them once
+login exists. Images still stay local. Tests never touch the network: the Supabase
+data access objects are tested with a fake HTTP transport.
+
 ## Levi's user story and use cases
 
 As a truck owner, I want to manage my menu and item availability and inspect my
@@ -134,7 +155,7 @@ src/main/java/
   entity/               MenuItem, Owner, Truck, and immutable completed-sale snapshots
   use_case/             One action per package, with boundary and data-access interfaces
   interface_adapter/    Controllers, presenters, screen state, ViewModels and listeners
-  data_access/          JSON persistence implementations
+  data_access/          JSON and Supabase persistence implementations
   view/                 Swing panels
   app/                  Main and AppBuilder; each area will wire its screens in its own module
 src/test/java/           Domain, use-case, persistence, adapter, view, and integration tests
@@ -171,8 +192,9 @@ summary already reads.
 - Save orders and completed sales from Sophie's order workflow.
 - Use `CompletedSale` totals in both the sales summary and Heng's analytics, so
   they always agree.
-- Choose the team's external API and cloud storage. The app currently stores data
-  in local JSON files.
+- Supabase cloud storage covers the menu and completed sales. Orders and accounts
+  can use the suggested tables in `supabase/schema.sql`. The dev-only RLS policies
+  need tightening once login exists.
 - Additional design pattern: the State pattern on the order lifecycle (in
   `entity/Order`). `MenuState` is unrelated screen data.
 
