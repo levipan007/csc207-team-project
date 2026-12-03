@@ -5,12 +5,14 @@ import entity.SaleLine;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import use_case.shared.DataAccessException;
  
 /** An item in an analysis ranking. */
 public final class RankItemInteractor implements RankItemInputBoundary {
@@ -26,14 +28,33 @@ public final class RankItemInteractor implements RankItemInputBoundary {
     public void execute(RankItemInputData inputData) {
         String timePeriod = inputData.getTimePeriod();
         SortRanking sorting = inputData.getSorting();
-        Period period = Period.parse(timePeriod);
+        Period period;
+        try {
+            period = Period.parse(timePeriod);
+        }
+        catch (DateTimeParseException exception) {
+            // The current UI never reaches this: the dropdown only sends valid period codes.
+            // It is here in case the way the input is chosen changes later (another view,
+            // a typed-in period, a different controller), so a bad period fails cleanly.
+            presenter.prepareFailView("Choose a valid time period.");
+            return;
+        }
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startDate = now.minus(period);
         // The period of the same length just before this one, for the trending sort.
         LocalDateTime previousStartDate = startDate.minus(period);
-        List<CompletedSale> sales = dataAccess.getSalesData(inputData.getTruckId(), startDate, now);
-        List<CompletedSale> previousSales = dataAccess.getSalesData(inputData.getTruckId(),
-                previousStartDate, startDate); //PreviousStartDate is for the trendsorting
+        List<CompletedSale> sales;
+        List<CompletedSale> previousSales;
+        try {
+            sales = dataAccess.getSalesData(inputData.getTruckId(), startDate, now);
+            previousSales = dataAccess.getSalesData(inputData.getTruckId(),
+                    previousStartDate, startDate); //PreviousStartDate is for the trendsorting
+        }
+        catch (DataAccessException exception) {
+            // The sales could not be loaded (file unreadable, Supabase unreachable, ...).
+            presenter.prepareFailView(exception.getMessage());
+            return;
+        }
 
         // Add up every sale line, per item ID, separately for each period.
         Map<String, Integer> units = new HashMap<>();
@@ -61,6 +82,9 @@ public final class RankItemInteractor implements RankItemInputBoundary {
 
         // Sort with whichever strategy the user picked. sort() reorders this same list.
         itemTotals.sort(sorting);
+
+        // Wrap the ranking in output data and hand it to the presenter.
+        presenter.prepareSuccessView(new RankItemOutputData(itemTotals));
     }
 
 
