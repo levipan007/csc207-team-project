@@ -7,6 +7,11 @@ import use_case.analysis.SortRanking;
 
 /** Passes rank item requests from the view to the use case. */
 public final class RankItemController {
+    // Sort keys sent by AnalyticsView, one per SortRanking algorithm:
+    //   "units"    -> units sold, most first
+    //   "revenue"  -> revenue, most first
+    //   "least"    -> units sold, fewest first
+    //   "trending" -> change from the previous period
     private final RankItemInputBoundary interactor;
     private final CurrentSession session;
 
@@ -15,7 +20,8 @@ public final class RankItemController {
         this.session = session;
     }
 
-    public void execute(String timePeriod, SortRanking sorting) {
+    public void execute(String timePeriod, String sortKey) {
+        final SortRanking sorting = SortRankingFactory.fromKey(sortKey);
         interactor.execute(new RankItemInputData(session.getTruckId(), timePeriod, sorting));
     }
 }

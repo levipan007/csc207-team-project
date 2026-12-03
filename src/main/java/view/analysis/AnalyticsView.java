@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import javax.swing.BorderFactory;
-import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -30,10 +29,14 @@ public final class AnalyticsView extends JPanel implements RankItemViewModelList
     /** Labels shown in the period picker, paired with the ISO-8601 periods the interactor parses. */
     private static final String[] PERIOD_LABELS = {"Last day", "Last 7 days", "Last 30 days", "Last year"};
     private static final String[] PERIOD_CODES = {"P1D", "P7D", "P30D", "P1Y"};
+    /** Labels shown in the sort picker, paired with the keys the controller turns into a SortRanking. */
+    private static final String[] SORT_LABELS = {"Units sold", "Revenue", "Least sold", "Trending"};
+    private static final String[] SORT_CODES = {"units", "revenue", "least", "trending"};
 
     private final RankItemViewModel viewModel;
     private final RankItemController controller;
     private final JComboBox<String> period = new JComboBox<>(PERIOD_LABELS);
+    private final JComboBox<String> sort = new JComboBox<>(SORT_LABELS);
     private final JLabel message = new JLabel(" ");
     private final RankTableModel tableModel = new RankTableModel();
 
@@ -66,11 +69,11 @@ public final class AnalyticsView extends JPanel implements RankItemViewModelList
         render();
     }
 
-    /** Asks the controller for a ranking over the selected period. */
+    /** Asks the controller for a ranking over the selected period, sorted the selected way. */
     public void refresh() {
         final String periodCode = PERIOD_CODES[period.getSelectedIndex()];
-        // TODO: pass a real SortRanking once one is implemented.
-        controller.execute(periodCode, null);
+        final String sortCode = SORT_CODES[sort.getSelectedIndex()];
+        controller.execute(periodCode, sortCode);
     }
 
     @Override
@@ -87,12 +90,14 @@ public final class AnalyticsView extends JPanel implements RankItemViewModelList
         final JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         filters.setOpaque(false);
         period.setName("analysis.period");
-        final JButton rank = new JButton("Rank items");
-        rank.setName("analysis.rank");
-        rank.addActionListener(event -> refresh());
+        sort.setName("analysis.sort");
+        // Re-rank as soon as the user picks a different period or sort.
+        period.addActionListener(event -> refresh());
+        sort.addActionListener(event -> refresh());
         filters.add(new JLabel("Period"));
         filters.add(period);
-        filters.add(rank);
+        filters.add(new JLabel("Sort by"));
+        filters.add(sort);
         return filters;
     }
 

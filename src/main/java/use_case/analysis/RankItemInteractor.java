@@ -1,9 +1,16 @@
 package use_case.analysis;
 
 import entity.CompletedSale;
+import entity.SaleLine;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
  
 /** An item in an analysis ranking. */
 public final class RankItemInteractor implements RankItemInputBoundary {
@@ -19,9 +26,71 @@ public final class RankItemInteractor implements RankItemInputBoundary {
     public void execute(RankItemInputData inputData) {
         String timePeriod = inputData.getTimePeriod();
         SortRanking sorting = inputData.getSorting();
+        Period period = Period.parse(timePeriod);
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime startDate = now.minus(Period.parse(timePeriod));
-        List<CompletedSale> sales = dataAccess.getSalesData(inputData.getTruckId(),
-         startDate);
+        LocalDateTime startDate = now.minus(period);
+        // The period of the same length just before this one, for the trending sort.
+        LocalDateTime previousStartDate = startDate.minus(period);
+        List<CompletedSale> sales = dataAccess.getSalesData(inputData.getTruckId(), startDate, now);
+        List<CompletedSale> previousSales = dataAccess.getSalesData(inputData.getTruckId(),
+                previousStartDate, startDate); //PreviousStartDate is for the trendsorting
+
+        // Add up every sale line, per item ID, separately for each period.
+        Map<String, Integer> units = new HashMap<>();
+        Map<String, Long> revenue = new HashMap<>();
+        Map<String, Integer> previousUnits = new HashMap<>();
+        Map<String, Long> previousRevenue = new HashMap<>();
+        Map<String, String> names = new HashMap<>();
+        Map<String, Instant> nameTimes = new HashMap<>();
+        addUp(sales, units, revenue, names, nameTimes);
+        addUp(previousSales, previousUnits, previousRevenue, names, nameTimes);
+
+        // One total per item sold in either period. An item that only sold last period
+        // gets 0 units now, so trending can show it dropping.
+        Set<String> itemIds = new HashSet<>();
+        itemIds.addAll(units.keySet());
+        itemIds.addAll(previousUnits.keySet());
+        List<ItemSalesTotal> itemTotals = new ArrayList<>();
+
+        for (String itemId : itemIds) {
+            itemTotals.add(new ItemSalesTotal(itemId, names.get(itemId),
+                    units.getOrDefault(itemId, 0),
+                    revenue.getOrDefault(itemId, 0L),
+                    previousUnits.getOrDefault(itemId, 0)));
+        }
+
+        // Sort with whichever strategy the user picked. sort() reorders this same list.
+        itemTotals.sort(sorting);
+    }
+
+
+
+
+
+
+
+
+
+
+
+    /**
+     * Adds every line of these sales into the per-item unit and revenue totals, and keeps
+     * each item's name from its most recent sale (an item may have been renamed).
+     */
+    private static void addUp(List<CompletedSale> sales, Map<String, Integer> units, Map<String, Long> revenue,
+                              Map<String, String> names, Map<String, Instant> nameTimes) {
+        for (CompletedSale sale : sales) {
+            Instant completedAt = sale.getCompletedAt();
+            for (SaleLine line : sale.getLines()) {
+                String itemId = line.getItemId();
+                units.merge(itemId, line.getQuantity(), Math::addExact);
+                revenue.merge(itemId, line.getLineTotalCents(), Math::addExact);
+                Instant nameTime = nameTimes.get(itemId);
+                if (nameTime == null || !completedAt.isBefore(nameTime)) {
+                    names.put(itemId, line.getNameAtPurchase());
+                    nameTimes.put(itemId, completedAt);
+                }
+            }
+        }
     }
 }

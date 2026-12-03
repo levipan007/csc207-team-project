@@ -18,14 +18,16 @@ public final class RankItemDataAccessObject implements RankItemDataAccessInterfa
     }
 
     @Override
-    public List<CompletedSale> getSalesData(String truckId, LocalDateTime start) {
+    public List<CompletedSale> getSalesData(String truckId, LocalDateTime start, LocalDateTime end) {
         List<CompletedSale> allSales = salesDataAccess.findCompletedSales(truckId);
-        // Convert the time to Instant, the format sales store completedAt in, so they can be compared for filtering.
+        // Convert the times to Instant, the format sales store completedAt in, so they can be compared for filtering.
         Instant startInstant =start.atZone(ZoneId.systemDefault()).toInstant();
+        Instant endInstant = end.atZone(ZoneId.systemDefault()).toInstant();
         List<CompletedSale> filteredSales = new ArrayList<>();
-        // Filter: keep only the sales completed at or after the start time.
+        // Filter: keep only the sales completed at or after start and before end,
         for (CompletedSale sale : allSales) {
-            if (!sale.getCompletedAt().isBefore(startInstant)) {
+            Instant completedAt = sale.getCompletedAt();
+            if (!completedAt.isBefore(startInstant) && completedAt.isBefore(endInstant)) {
                 filteredSales.add(sale);
             }
         }

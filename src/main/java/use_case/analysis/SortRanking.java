@@ -1,5 +1,10 @@
 package use_case.analysis;
 
-/** A way of sorting a ranking. */
-public interface SortRanking {
+import java.util.Comparator;
+
+/**
+ * A way of ordering item sales totals into a ranking (Strategy pattern). Each implementation decides
+ * which of two items comes first; the interactor sorts with whichever one it is given.
+ */
+public interface SortRanking extends Comparator<ItemSalesTotal> {
 }
