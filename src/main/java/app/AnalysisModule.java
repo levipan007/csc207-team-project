@@ -28,6 +28,14 @@ public final class AnalysisModule implements AppModule {
         final RankItemPresenter presenter = new RankItemPresenter(viewModel);
         final RankItemInteractor interactor = new RankItemInteractor(new RankItemDataAccessObject(context.getSalesDataAccess()), presenter);
         final RankItemController controller = new RankItemController(interactor, context.getSession());
-        tabs.addTab("Analysis", new AnalyticsView(viewModel, controller));
+        final AnalyticsView analytics = new AnalyticsView(viewModel, controller);
+        tabs.addTab("Analysis", analytics);
+        // Rank as soon as the user opens the Analysis tab, with whatever the dropdowns
+        // show (Units sold by default), so the table is never empty on arrival.
+        tabs.addChangeListener(event -> {
+            if (tabs.getSelectedComponent() == analytics) {
+                analytics.refresh();
+            }
+        });
     }
 }

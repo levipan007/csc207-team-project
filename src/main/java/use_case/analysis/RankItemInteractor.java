@@ -39,16 +39,21 @@ public final class RankItemInteractor implements RankItemInputBoundary {
             presenter.prepareFailView("Choose a valid time period.");
             return;
         }
+
+
+
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startDate = now.minus(period);
         // The period of the same length just before this one, for the trending sort.
         LocalDateTime previousStartDate = startDate.minus(period);
         List<CompletedSale> sales;
         List<CompletedSale> previousSales;
+
+
         try {
             sales = dataAccess.getSalesData(inputData.getTruckId(), startDate, now);
             previousSales = dataAccess.getSalesData(inputData.getTruckId(),
-                    previousStartDate, startDate); //PreviousStartDate is for the trendsorting
+                    previousStartDate, startDate); //PreviousStartDate is for the trend sorting
         }
         catch (DataAccessException exception) {
             // The sales could not be loaded (file unreadable, Supabase unreachable, ...).
