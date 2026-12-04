@@ -4,6 +4,12 @@ package use_case.analysis;
 public final class SortByTrending implements SortRanking {
 
     @Override
+    public boolean usesPreviousPeriod() {
+        // Trending needs last period's units to work out the change.
+        return true;
+    }
+
+    @Override
     public int compare(ItemSalesTotal a, ItemSalesTotal b) {
         // Biggest rise first: change = units this period minus units last period.
         // A drop is negative, so falling items go to the bottom.

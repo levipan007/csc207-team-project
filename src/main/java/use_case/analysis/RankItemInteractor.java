@@ -61,6 +61,19 @@ public final class RankItemInteractor implements RankItemInputBoundary {
             return;
         }
 
+        if (sorting.usesPreviousPeriod()) {
+            // Trending compares with the period before, so it needs sales from then.
+            if (previousSales.isEmpty()) {
+                presenter.prepareFailView("There is no previous data to compare to.");
+                return;
+            }
+        }
+        else if (sales.isEmpty()) {
+            // The other sorts only look at this period: nothing sold means nothing to rank.
+            presenter.prepareFailView("No sales to rank in this period.");
+            return;
+        }
+
         // Add up every sale line, per item ID, separately for each period.
         Map<String, Integer> units = new HashMap<>();
         Map<String, Long> revenue = new HashMap<>();
