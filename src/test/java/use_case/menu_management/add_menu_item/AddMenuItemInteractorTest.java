@@ -1,6 +1,5 @@
 package use_case.menu_management.add_menu_item;
 
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,7 +9,6 @@ import use_case.menu_management.menu.MenuTestSupport.FakeDataAccess;
 import use_case.menu_management.menu.MenuTestSupport.RecordingPresenter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AddMenuItemInteractorTest {
@@ -21,11 +19,15 @@ class AddMenuItemInteractorTest {
     @BeforeEach void setUp() {
         data = new FakeDataAccess();
         presenter = new RecordingPresenter();
-        interactor = new AddMenuItemInteractor(data, presenter, () -> "new-id");
+        interactor = new AddMenuItemInteractor(data, presenter);
     }
 
     private AddMenuItemInputData input(String price) {
-        return new AddMenuItemInputData("truck-1", " Burger ", " Fresh ", price, " burger.png ");
+        return input("new-id", price);
+    }
+
+    private AddMenuItemInputData input(String id, String price) {
+        return new AddMenuItemInputData("truck-1", id, " Burger ", " Fresh ", price, " burger.png ");
     }
 
     @Test void savesValidItemAndReportsItsValues() {
@@ -58,19 +60,19 @@ class AddMenuItemInteractorTest {
         presenter.assertSuccess();
         assertEquals(10, presenter.item.getPriceCents());
         RecordingPresenter second = new RecordingPresenter();
-        new AddMenuItemInteractor(data, second, () -> "max-id")
-                .execute(input("92233720368547758.07"));
+        new AddMenuItemInteractor(data, second)
+                .execute(input("max-id", "92233720368547758.07"));
         second.assertSuccess();
         assertEquals(Long.MAX_VALUE, second.item.getPriceCents());
     }
 
     @Test void rejectsMissingNameAndTruck() {
-        interactor.execute(new AddMenuItemInputData("truck-1", " ", "", "1", ""));
+        interactor.execute(new AddMenuItemInputData("truck-1", "new-id", " ", "", "1", ""));
         presenter.assertFailure();
         assertEquals(0, data.saveCalls);
         RecordingPresenter second = new RecordingPresenter();
         new AddMenuItemInteractor(data, second).execute(
-                new AddMenuItemInputData(null, "Soup", "", "1", ""));
+                new AddMenuItemInputData(null, "new-id", "Soup", "", "1", ""));
         second.assertFailure();
         assertEquals(0, data.saveCalls);
     }
@@ -89,22 +91,19 @@ class AddMenuItemInteractorTest {
         assertTrue(data.items.isEmpty());
     }
 
-    @Test void defaultIdGeneratorCreatesDistinctIds() {
-        new AddMenuItemInteractor(data, presenter).execute(input("1"));
-        presenter.assertSuccess();
-        RecordingPresenter second = new RecordingPresenter();
-        new AddMenuItemInteractor(data, second).execute(input("1"));
-        second.assertSuccess();
-        assertNotEquals(presenter.item.getId(), second.item.getId());
-        assertEquals(2, data.items.size());
+    @Test void retryReportsTheStoredItemAndKeepsLaterPriceChanges() {
+        interactor.execute(input("8.99"));
+        data.save(data.items.get("new-id").withDetails("Burger", "Fresh", 950, "burger.png"));
+
+        interactor.execute(input("8.99"));
+
+        assertEquals(1, data.items.size());
+        assertEquals(950, presenter.item.getPriceCents());
     }
 
     @Test void duplicateNamesAreAllowedWhenIdsDiffer() {
-        AtomicInteger ids = new AtomicInteger();
-        AddMenuItemInteractor sameNameInteractor = new AddMenuItemInteractor(data, presenter,
-                () -> "item-" + ids.incrementAndGet());
-        sameNameInteractor.execute(input("1"));
-        sameNameInteractor.execute(input("2"));
+        interactor.execute(input("first-id", "1"));
+        interactor.execute(input("second-id", "1"));
         assertEquals(2, presenter.successes);
         assertEquals(0, presenter.failures);
         assertEquals(2, data.items.size());

@@ -20,6 +20,54 @@ class SupabaseMenuDataAccessObjectTest {
             + "\"created_at\":\"2026-11-27T10:00:00+00:00\"}";
 
     @Test
+    void createIgnoresDuplicateIdsAndReturnsTheActualStoredRow() {
+        final FakeTransport transport = new FakeTransport().reply(201, "").reply(200, "[" + ROW + "]");
+        final MenuItem result = new SupabaseMenuDataAccessObject(FakeTransport.client(transport)).createIfAbsent(
+                new MenuItem("a", "truck-1", "Old name", "Old details", 1000, "old.png", true, false, "Other", 2));
+
+        final HttpRequest insert = transport.requests.get(0);
+        assertEquals("POST", insert.method());
+        assertEquals("on_conflict=id", insert.uri().getQuery());
+        assertEquals("resolution=ignore-duplicates,return=minimal",
+                insert.headers().firstValue("Prefer").orElseThrow());
+        final JSONObject body = new JSONObject(transport.bodies.get(0));
+        assertEquals("a", body.getString("id"));
+        assertEquals("truck-1", body.getString("truck_id"));
+        assertEquals(1000, body.getLong("price_cents"));
+        assertEquals("Other", body.getString("category"));
+        assertEquals(2, body.getInt("prep_time_minutes"));
+        assertEquals("GET", transport.requests.get(1).method());
+        assertEquals("id=eq.a", transport.requests.get(1).uri().getQuery());
+        assertEquals("Taco", result.getName());
+        assertEquals(1250, result.getPriceCents());
+        assertEquals("Mains", result.getCategory());
+        assertEquals(7, result.getPrepTimeMinutes());
+        assertTrue(result.isArchived());
+        assertFalse(result.isAvailable());
+    }
+
+    @Test
+    void createRejectsAStoredIdOwnedByAnotherTruck() {
+        final FakeTransport transport = new FakeTransport().reply(201, "").reply(200, "[" + ROW + "]");
+        final SupabaseMenuDataAccessObject dao = new SupabaseMenuDataAccessObject(FakeTransport.client(transport));
+        assertThrows(DataAccessException.class, () -> dao.createIfAbsent(
+                new MenuItem("a", "truck-2", "Conflicting", "", 1000, "", true, false)));
+        assertEquals(2, transport.requests.size());
+        assertEquals("resolution=ignore-duplicates,return=minimal",
+                transport.requests.get(0).headers().firstValue("Prefer").orElseThrow());
+    }
+
+    @Test
+    void createFailsWhenTheStoredResultCannotBeConfirmed() {
+        final FakeTransport transport = new FakeTransport().reply(201, "").reply(200, "[]")
+                .reply(201, "").reply(200, "[{\"id\":\"a\"}]");
+        final SupabaseMenuDataAccessObject dao = new SupabaseMenuDataAccessObject(FakeTransport.client(transport));
+        final MenuItem item = new MenuItem("a", "truck-1", "Taco", "", 1250, "", true, false);
+        assertThrows(DataAccessException.class, () -> dao.createIfAbsent(item));
+        assertThrows(DataAccessException.class, () -> dao.createIfAbsent(item));
+    }
+
+    @Test
     void getMapsRowAndSendsKeyHeadersAndEncodedFilter() {
         final FakeTransport transport = new FakeTransport().reply(200, "[" + ROW + "]");
         final MenuItem item = new SupabaseMenuDataAccessObject(FakeTransport.client(transport)).get("a b&c");
