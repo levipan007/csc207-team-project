@@ -75,9 +75,13 @@ public final class ViewSalesSummaryInteractor implements ViewSalesSummaryInputBo
                 final long lineRevenue = line.getLineTotalCents();
                 revenue = Math.addExact(revenue, lineRevenue);
                 itemCount = Math.addExact(itemCount, line.getQuantity());
+                long quantity = line.getQuantity();
+                long itemRevenue = lineRevenue;
                 final TopItemData previous = totals.get(line.getItemId());
-                final long quantity = Math.addExact(previous == null ? 0 : previous.getQuantity(), line.getQuantity());
-                final long itemRevenue = Math.addExact(previous == null ? 0 : previous.getRevenueCents(), lineRevenue);
+                if (previous != null) {
+                    quantity = Math.addExact(previous.getQuantity(), quantity);
+                    itemRevenue = Math.addExact(previous.getRevenueCents(), itemRevenue);
+                }
                 totals.put(line.getItemId(), new TopItemData(line.getItemId(), line.getNameAtPurchase(),
                         quantity, itemRevenue));
             }
