@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** Sort key "revenue": most revenue first. */
 public final class SortByRevenue implements SortRanking {

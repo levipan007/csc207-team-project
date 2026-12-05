@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** Output boundary for the rank items use case. */
 public interface RankItemOutputBoundary {

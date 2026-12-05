@@ -1,9 +1,9 @@
 package interface_adapter.analysis;
 
 import interface_adapter.session.CurrentSession;
-import use_case.analysis.RankItemInputBoundary;
-import use_case.analysis.RankItemInputData;
-import use_case.analysis.SortRanking;
+import use_case.analysis.rank_item.RankItemInputBoundary;
+import use_case.analysis.rank_item.RankItemInputData;
+import use_case.analysis.rank_item.SortRanking;
 
 /** Passes rank item requests from the view to the use case. */
 public final class RankItemController {

@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** Sort key "least": fewest units sold first. */
 public final class SortByLeastSold implements SortRanking {

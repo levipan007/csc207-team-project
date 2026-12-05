@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** Sort key "units": most units sold first. */
 public final class SortByUnits implements SortRanking {

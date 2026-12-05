@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** The truck, time period and sorting requested for a ranking. */
 public final class RankItemInputData {

@@ -6,7 +6,7 @@ import interface_adapter.analysis.RankItemPresenter;
 import interface_adapter.analysis.RankItemViewModel;
 import java.util.Objects;
 import javax.swing.JTabbedPane;
-import use_case.analysis.RankItemInteractor;
+import use_case.analysis.rank_item.RankItemInteractor;
 import view.analysis.AnalyticsView;
 
 /**

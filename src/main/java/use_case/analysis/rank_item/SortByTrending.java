@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** Sort key "trending": biggest rise in units sold compared with the previous period first. */
 public final class SortByTrending implements SortRanking {

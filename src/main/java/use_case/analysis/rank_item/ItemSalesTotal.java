@@ -1,4 +1,4 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 /** One menu item's sales added up over the chosen period (not yet sorted or formatted). */
 public final class ItemSalesTotal {

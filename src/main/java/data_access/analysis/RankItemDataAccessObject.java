@@ -2,7 +2,7 @@ package data_access.analysis;
 
 import data_access.CompletedSalesDataAccess;
 import entity.CompletedSale;
-import use_case.analysis.RankItemDataAccessInterface;
+import use_case.analysis.rank_item.RankItemDataAccessInterface;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;

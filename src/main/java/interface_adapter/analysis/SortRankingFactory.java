@@ -1,10 +1,10 @@
 package interface_adapter.analysis;
 
-import use_case.analysis.SortByLeastSold;
-import use_case.analysis.SortByRevenue;
-import use_case.analysis.SortByTrending;
-import use_case.analysis.SortByUnits;
-import use_case.analysis.SortRanking;
+import use_case.analysis.rank_item.SortByLeastSold;
+import use_case.analysis.rank_item.SortByRevenue;
+import use_case.analysis.rank_item.SortByTrending;
+import use_case.analysis.rank_item.SortByUnits;
+import use_case.analysis.rank_item.SortRanking;
 
 /**
  * Turns a sort key from the Analysis screen into the matching {@link SortRanking}

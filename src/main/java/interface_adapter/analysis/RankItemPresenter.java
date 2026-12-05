@@ -2,9 +2,9 @@ package interface_adapter.analysis;
 
 import java.util.ArrayList;
 import java.util.List;
-import use_case.analysis.ItemSalesTotal;
-import use_case.analysis.RankItemOutputBoundary;
-import use_case.analysis.RankItemOutputData;
+import use_case.analysis.rank_item.ItemSalesTotal;
+import use_case.analysis.rank_item.RankItemOutputBoundary;
+import use_case.analysis.rank_item.RankItemOutputData;
 
 /** Presents rank item results. */
 public final class RankItemPresenter implements RankItemOutputBoundary {

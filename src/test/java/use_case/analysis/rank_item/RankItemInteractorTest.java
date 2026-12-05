@@ -1,13 +1,16 @@
-package use_case.analysis;
+package use_case.analysis.rank_item;
 
 import entity.CompletedSale;
 import entity.SaleLine;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import use_case.shared.DataAccessException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RankItemInteractorTest {
@@ -63,6 +66,41 @@ class RankItemInteractorTest {
     }
 
     @Test
+    void trendingWithPreviousSalesRanksBiggestRiseFirst() {
+        // This period: 5 tacos, 3 burritos. Last period: 4 tacos, 2 nachos.
+        // Changes: burrito +3 (0 -> 3), taco +1 (4 -> 5), nacho -2 (2 -> 0).
+        List<CompletedSale> current = List.of(new CompletedSale("sale-1", "truck-1", Instant.now(),
+                List.of(new SaleLine("taco", "Taco", 500, 5),
+                        new SaleLine("burrito", "Burrito", 900, 3))));
+        List<CompletedSale> previous = List.of(new CompletedSale("sale-0", "truck-1",
+                Instant.now().minusSeconds(40 * 24 * 3600),
+                List.of(new SaleLine("taco", "Taco", 500, 4),
+                        new SaleLine("nacho", "Nachos", 700, 2))));
+        RecordingPresenter presenter = new RecordingPresenter();
+
+        new RankItemInteractor(periods(current, previous), presenter).execute(input(new SortByTrending()));
+
+        assertEquals(1, presenter.successCalls);
+        assertEquals(0, presenter.failCalls);
+        List<ItemSalesTotal> items = presenter.result.getItems();
+        // Biggest rise first; nachos only sold last period, so they show up dropping, last.
+        assertEquals(List.of("burrito", "taco", "nacho"),
+                List.of(items.get(0).getItemId(), items.get(1).getItemId(), items.get(2).getItemId()));
+        // Burrito: new this period, so 0 units before.
+        assertEquals(3, items.get(0).getUnitsSold());
+        assertEquals(0, items.get(0).getPreviousUnitsSold());
+        // Taco: counted in both periods separately.
+        assertEquals(5, items.get(1).getUnitsSold());
+        assertEquals(4, items.get(1).getPreviousUnitsSold());
+        assertEquals(2500, items.get(1).getRevenueCents());
+        // Nachos: 0 units and $0 now, 2 units last period.
+        assertEquals("Nachos", items.get(2).getName());
+        assertEquals(0, items.get(2).getUnitsSold());
+        assertEquals(0, items.get(2).getRevenueCents());
+        assertEquals(2, items.get(2).getPreviousUnitsSold());
+    }
+
+    @Test
     void dataAccessExceptionGivesAFailViewWithItsMessage() {
         // A fake DAO whose storage can't be read.
         RankItemDataAccessInterface brokenDatabase = (truckId, start, end) -> {
@@ -75,6 +113,55 @@ class RankItemInteractorTest {
         assertEquals(0, presenter.successCalls);
         assertEquals(1, presenter.failCalls);
         assertEquals("Sales could not be loaded.", presenter.error);
+    }
+
+    @Test
+    void invalidPeriodGivesAFailViewWithoutLoadingSales() {
+        // A fake DAO that counts how often it is asked for sales.
+        int[] daoCalls = {0};
+        RankItemDataAccessInterface countingDatabase = (truckId, start, end) -> {
+            daoCalls[0]++;
+            return oneTacoSale();
+        };
+        RecordingPresenter presenter = new RecordingPresenter();
+
+        new RankItemInteractor(countingDatabase, presenter)
+                .execute(new RankItemInputData("truck-1", "abc", new SortByUnits()));
+
+        assertEquals(0, presenter.successCalls);
+        assertEquals(1, presenter.failCalls);
+        assertEquals("Choose a valid time period.", presenter.error);
+        // The interactor must stop before loading anything.
+        assertEquals(0, daoCalls[0]);
+    }
+
+    @Test
+    void validPeriodAsksForThisPeriodThenThePeriodBefore() {
+        // A fake DAO that records the truck and dates of every request.
+        List<String> truckIds = new ArrayList<>();
+        List<LocalDateTime> starts = new ArrayList<>();
+        List<LocalDateTime> ends = new ArrayList<>();
+        RankItemDataAccessInterface recordingDatabase = (truckId, start, end) -> {
+            truckIds.add(truckId);
+            starts.add(start);
+            ends.add(end);
+            return oneTacoSale();
+        };
+        RecordingPresenter presenter = new RecordingPresenter();
+
+        LocalDateTime before = LocalDateTime.now();
+        new RankItemInteractor(recordingDatabase, presenter).execute(input(new SortByUnits()));
+        LocalDateTime after = LocalDateTime.now();
+
+        assertEquals(1, presenter.successCalls);
+        assertEquals(List.of("truck-1", "truck-1"), truckIds);
+        // This period ends now (some time while execute ran) and starts one month earlier.
+        assertFalse(ends.get(0).isBefore(before));
+        assertFalse(ends.get(0).isAfter(after));
+        assertEquals(ends.get(0).minusMonths(1), starts.get(0));
+        // The previous period ends where this one starts and is also one month long.
+        assertEquals(starts.get(0), ends.get(1));
+        assertEquals(ends.get(1).minusMonths(1), starts.get(1));
     }
 
     /** One month of truck-1's sales, ranked with the given sort. */
