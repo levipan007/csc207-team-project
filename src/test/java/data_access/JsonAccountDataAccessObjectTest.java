@@ -49,6 +49,23 @@ class JsonAccountDataAccessObjectTest {
     }
 
     @Test
+    void saveOwnerAndSaveTruckChangeOnlyTheirPart() {
+        JsonAccountDataAccessObject accounts = new JsonAccountDataAccessObject(directory);
+        accounts.save(owner("o1", "talha", "t1"), new Truck("t1", "o1", "Taco Time", ""));
+
+        accounts.saveOwner(accounts.getOwner("o1").withProfile("Talha Efe", ""));
+        accounts.saveTruck(accounts.getTruck("t1").withDetails("Taco Palace", "Mexican"));
+
+        JsonAccountDataAccessObject reopened = new JsonAccountDataAccessObject(directory);
+        assertEquals("Talha Efe", reopened.getOwner("o1").getDisplayName());
+        assertEquals("hash", reopened.getOwner("o1").getPasswordHash());
+        assertEquals("Taco Palace", reopened.getTruck("t1").getName());
+        assertEquals("Mexican", reopened.getTruck("t1").getCuisine());
+        assertNull(reopened.getOwner("missing"));
+        assertThrows(DataAccessException.class, () -> reopened.saveTruck(new Truck("t9", "nobody", "X", "")));
+    }
+
+    @Test
     void refusesADuplicateUsername() {
         JsonAccountDataAccessObject accounts = new JsonAccountDataAccessObject(directory);
         accounts.save(owner("o1", "talha", "t1"), new Truck("t1", "o1", "Taco Time", ""));

@@ -40,4 +40,9 @@ public class Truck {
     public String getCuisine() {
         return cuisine;
     }
+
+    /** Returns a copy with a new name and cuisine. The same rules as the constructor apply. */
+    public Truck withDetails(String newName, String newCuisine) {
+        return new Truck(id, ownerId, newName, newCuisine);
+    }
 }

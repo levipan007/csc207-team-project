@@ -59,6 +59,42 @@ public final class JsonAccountDataAccessObject implements AccountDataAccess {
     }
 
     @Override
+    public Owner getOwner(String ownerId) {
+        synchronized (lock) {
+            for (Account account : readAccounts()) {
+                if (account.owner.getId().equals(ownerId)) {
+                    return account.owner;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void saveOwner(Owner owner) {
+        Objects.requireNonNull(owner, "An owner is required.");
+        synchronized (lock) {
+            Truck truck = getTruck(owner.getTruckId());
+            if (truck == null) {
+                throw new DataAccessException("The owner's truck is missing.");
+            }
+            save(owner, truck);
+        }
+    }
+
+    @Override
+    public void saveTruck(Truck truck) {
+        Objects.requireNonNull(truck, "A truck is required.");
+        synchronized (lock) {
+            Owner owner = getOwner(truck.getOwnerId());
+            if (owner == null) {
+                throw new DataAccessException("The truck's owner is missing.");
+            }
+            save(owner, truck);
+        }
+    }
+
+    @Override
     public void save(Owner owner, Truck truck) {
         Objects.requireNonNull(owner, "An owner is required.");
         Objects.requireNonNull(truck, "A truck is required.");

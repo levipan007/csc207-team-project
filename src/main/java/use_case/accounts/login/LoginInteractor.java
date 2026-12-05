@@ -47,11 +47,13 @@ public class LoginInteractor implements LoginInputBoundary {
         }
 
         String truckName = "";
+        String cuisine = "";
         if (truck != null) {
             truckName = truck.getName();
+            cuisine = truck.getCuisine();
         }
         presenter.prepareSuccessView(new LoginOutputData(owner.getId(), owner.getTruckId(),
-                owner.getUsername(), owner.getDisplayName(), truckName));
+                owner.getUsername(), owner.getDisplayName(), truckName, owner.getEmail(), cuisine));
     }
 
     @Override
