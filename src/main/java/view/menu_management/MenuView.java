@@ -226,9 +226,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         addField(panel, "Description", new JScrollPane(description));
         imageReference.setEditable(false);
         addField(panel, "Local image (optional)", imageReference);
-        JPanel imageButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
-        imageButtons.setOpaque(false);
-        imageButtons.setAlignmentX(LEFT_ALIGNMENT);
         JButton chooseImage = button("Choose image…", "menu.chooseImage");
         chooseImage.addActionListener(event -> chooseImage());
         JButton clearImage = button("Remove image", "menu.clearImage");
@@ -236,10 +233,11 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
             imageReference.setText("");
             updateImagePreview();
         });
-        imageButtons.add(chooseImage);
-        imageButtons.add(clearImage);
-        imageButtons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        panel.add(imageButtons);
+        chooseImage.setAlignmentX(LEFT_ALIGNMENT);
+        clearImage.setAlignmentX(LEFT_ALIGNMENT);
+        panel.add(chooseImage);
+        panel.add(Box.createVerticalStrut(4));
+        panel.add(clearImage);
         panel.add(Box.createVerticalStrut(10));
         preview.setName("menu.imagePreview");
         preview.setAlignmentX(LEFT_ALIGNMENT);
