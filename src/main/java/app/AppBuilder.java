@@ -4,15 +4,21 @@ import data_access.CompletedSalesDataAccess;
 import data_access.JsonCompletedSalesDataAccessObject;
 import data_access.JsonMenuDataAccessObject;
 import data_access.MenuDataAccess;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.accounts.logged_in.LoggedInViewModel;
+import interface_adapter.accounts.login.LoginViewModel;
 import interface_adapter.session.CurrentSession;
+import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import javax.swing.JFrame;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.WindowConstants;
+import view.ViewManager;
 
 /**
  * Builds the app: creates the shared {@link AppContext} and asks each area's
@@ -24,6 +30,7 @@ public final class AppBuilder {
     private final Predicate<String> archiveConfirmation;
     private final MenuDataAccess menuDataAccess;
     private final CompletedSalesDataAccess salesDataAccess;
+    private JTabbedPane openTabs;
 
     public AppBuilder(Path dataDirectory, String truckId) {
         this(dataDirectory, truckId, null);
@@ -49,20 +56,57 @@ public final class AppBuilder {
         this.salesDataAccess = Objects.requireNonNull(salesDataAccess, "The sales data access object is required.");
     }
 
-    /** Builds the screen independently of a JFrame, allowing headless integration tests. */
+    /**
+     * Development mode: skips the login screen and uses the truck ID given on the
+     * command line. The tests use this too.
+     */
     public JTabbedPane buildPanel() {
         final CurrentSession session = new CurrentSession();
-        // TODO(T3): the login screen replaces this development session.
         session.logIn("dev-owner", truckId);
         final AppContext context = new AppContext(dataDirectory, session, menuDataAccess, salesDataAccess);
+        return buildTabs(context, new AccountsModule(context));
+    }
 
+    /**
+     * Starts on the login screen. A ViewManager switches between the login, sign up
+     * and logged-in screens, like in the course ca-login example. The tabs are built
+     * after the owner logs in, so they use that owner's truck.
+     */
+    public JPanel buildWithLogin() {
+        final CurrentSession session = new CurrentSession();
+        final AppContext context = new AppContext(dataDirectory, session, menuDataAccess, salesDataAccess);
+        final AccountsModule accounts = new AccountsModule(context);
+        final CardLayout cardLayout = new CardLayout();
+        final JPanel views = new JPanel(cardLayout);
+        final ViewManagerModel viewManagerModel = new ViewManagerModel();
+
+        // Added before the ViewManager, so the tabs exist before it shows them.
+        viewManagerModel.addListener(() -> {
+            if (openTabs != null) {
+                views.remove(openTabs);
+                openTabs = null;
+            }
+            if (LoggedInViewModel.VIEW_NAME.equals(viewManagerModel.getCurrentViewName())) {
+                openTabs = buildTabs(context, accounts);
+                views.add(openTabs, LoggedInViewModel.VIEW_NAME);
+            }
+        });
+        new ViewManager(views, cardLayout, viewManagerModel);
+        accounts.addAccountViews(views, viewManagerModel);
+
+        viewManagerModel.setState(LoginViewModel.VIEW_NAME);
+        viewManagerModel.notifyViewChanged();
+        return views;
+    }
+
+    private JTabbedPane buildTabs(AppContext context, AccountsModule accounts) {
         final OrderingModule ordering = new OrderingModule(context);
         final List<AppModule> modules = List.of(
                 new MenuModule(context, archiveConfirmation),
                 ordering,
                 new CookingModule(context, ordering),
                 new AnalysisModule(context, ordering),
-                new AccountsModule(context));
+                accounts);
 
         final JTabbedPane tabs = new JTabbedPane();
         for (AppModule module : modules) {
@@ -71,10 +115,21 @@ public final class AppBuilder {
         return tabs;
     }
 
+    /** Opens the app in development mode (no login). */
     public JFrame build() {
+        return build(false);
+    }
+
+    /** Opens the app, starting on the login screen when {@code requireLogin} is true. */
+    public JFrame build(boolean requireLogin) {
         final JFrame frame = new JFrame("TruckTrack");
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        frame.setContentPane(buildPanel());
+        if (requireLogin) {
+            frame.setContentPane(buildWithLogin());
+        }
+        else {
+            frame.setContentPane(buildPanel());
+        }
         frame.setMinimumSize(new Dimension(950, 660));
         frame.setSize(1180, 780);
         frame.setLocationRelativeTo(null);

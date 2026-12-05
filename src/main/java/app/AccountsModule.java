@@ -1,24 +1,75 @@
 package app;
 
-import java.awt.BorderLayout;
+import data_access.AccountDataAccess;
+import data_access.JsonAccountDataAccessObject;
+import interface_adapter.ViewManagerModel;
+import interface_adapter.accounts.logged_in.LoggedInState;
+import interface_adapter.accounts.logged_in.LoggedInViewModel;
+import interface_adapter.accounts.login.LoginController;
+import interface_adapter.accounts.login.LoginPresenter;
+import interface_adapter.accounts.login.LoginViewModel;
+import interface_adapter.accounts.logout.LogoutController;
+import interface_adapter.accounts.logout.LogoutPresenter;
+import interface_adapter.accounts.sign_up.SignUpController;
+import interface_adapter.accounts.sign_up.SignUpPresenter;
+import interface_adapter.accounts.sign_up.SignUpViewModel;
 import java.util.Objects;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
-import javax.swing.SwingConstants;
+import security.Pbkdf2PasswordHasher;
+import use_case.accounts.PasswordHasher;
+import use_case.accounts.login.LoginInteractor;
+import use_case.accounts.logout.LogoutInteractor;
+import use_case.accounts.sign_up.SignUpInteractor;
+import view.accounts.LoginView;
+import view.accounts.SettingsView;
+import view.accounts.SignUpView;
 
-/** Wires accounts and the truck profile (Talha). Adds the "Settings" tab. */
+/**
+ * Wires accounts and the truck profile (Talha): the sign up, login and logout use
+ * cases, their screens, and the "Settings" tab.
+ */
 public final class AccountsModule implements AppModule {
     private final AppContext context;
+    private final AccountDataAccess accountDataAccess;
+    private final PasswordHasher passwordHasher = new Pbkdf2PasswordHasher();
+    private final LoginViewModel loginViewModel = new LoginViewModel();
+    private final SignUpViewModel signUpViewModel = new SignUpViewModel();
+    private final LoggedInViewModel loggedInViewModel = new LoggedInViewModel();
+    private ViewManagerModel viewManagerModel;
 
     public AccountsModule(AppContext context) {
         this.context = Objects.requireNonNull(context);
+        this.accountDataAccess = new JsonAccountDataAccessObject(context.getDataDirectory());
+    }
+
+    /** Adds the login and sign up screens to the app's card panel. */
+    public void addAccountViews(JPanel views, ViewManagerModel viewManagerModel) {
+        this.viewManagerModel = viewManagerModel;
+
+        SignUpController signUpController = new SignUpController(new SignUpInteractor(accountDataAccess,
+                passwordHasher, new SignUpPresenter(viewManagerModel, signUpViewModel, loginViewModel)));
+        LoginController loginController = new LoginController(new LoginInteractor(accountDataAccess,
+                passwordHasher, new LoginPresenter(viewManagerModel, loggedInViewModel, loginViewModel,
+                context.getSession())));
+
+        views.add(new LoginView(loginViewModel, loginController), LoginViewModel.VIEW_NAME);
+        views.add(new SignUpView(signUpViewModel, signUpController), SignUpViewModel.VIEW_NAME);
     }
 
     @Override
     public void addTabs(JTabbedPane tabs) {
-        final JPanel panel = new JPanel(new BorderLayout());
-        panel.add(new JLabel("Account settings are coming soon.", SwingConstants.CENTER), BorderLayout.CENTER);
-        tabs.addTab("Settings", panel);
+        LogoutController logoutController = null;
+        if (viewManagerModel != null) {
+            logoutController = new LogoutController(new LogoutInteractor(new LogoutPresenter(
+                    viewManagerModel, loggedInViewModel, loginViewModel, context.getSession())));
+        }
+        else {
+            // Development mode (--truck-id): nobody went through the login screen.
+            LoggedInState state = loggedInViewModel.getState();
+            state.setDisplayName("Developer");
+            state.setTruckName(context.getSession().getTruckId());
+        }
+        tabs.addTab("Settings", new SettingsView(loggedInViewModel, logoutController));
     }
 }

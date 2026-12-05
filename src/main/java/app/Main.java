@@ -11,9 +11,10 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
-/** Standalone launcher until the shared login flow supplies truck identity. */
+/** Starts TruckTrack. Use --truck-id to skip the login screen while developing. */
 public final class Main {
     private static final String USAGE = "TruckTrack: --data-dir PATH --truck-id ID --storage json|supabase\n"
+            + "  Starts on the login screen. Giving --truck-id skips login (development mode).\n"
             + "  --storage defaults to supabase when SUPABASE_URL and SUPABASE_ANON_KEY are set\n"
             + "  (in the environment or ./.env), otherwise json.";
 
@@ -24,6 +25,7 @@ public final class Main {
         Path dataDirectory = Paths.get("data");
         String truckId = "truck-1";
         String storage = null;
+        boolean requireLogin = true;
         for (int index = 0; index < args.length; index++) {
             final String option = args[index];
             if ("--help".equals(option)) {
@@ -44,6 +46,7 @@ public final class Main {
             }
             else if ("--truck-id".equals(option)) {
                 truckId = value;
+                requireLogin = false;
             }
             else if ("json".equals(value) || "supabase".equals(value)) {
                 storage = value;
@@ -53,10 +56,11 @@ public final class Main {
             }
         }
         final AppBuilder builder = chooseStorage(dataDirectory, truckId, storage);
+        final boolean startWithLogin = requireLogin;
         SwingUtilities.invokeLater(() -> {
             try {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-                builder.build().setVisible(true);
+                builder.build(startWithLogin).setVisible(true);
             }
             catch (Exception exception) {
                 JOptionPane.showMessageDialog(null,
