@@ -1,4 +1,4 @@
-package interface_adapter.analysis;
+package interface_adapter.analysis.rank_item;
 
 import use_case.analysis.rank_item.SortByLeastSold;
 import use_case.analysis.rank_item.SortByRevenue;

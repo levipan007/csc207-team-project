@@ -1,4 +1,4 @@
-package data_access.analysis;
+package data_access.analysis.rank_item;
 
 import data_access.CompletedSalesDataAccess;
 import entity.CompletedSale;

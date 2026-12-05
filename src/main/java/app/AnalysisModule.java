@@ -1,13 +1,13 @@
 package app;
 
-import data_access.analysis.RankItemDataAccessObject;
-import interface_adapter.analysis.RankItemController;
-import interface_adapter.analysis.RankItemPresenter;
-import interface_adapter.analysis.RankItemViewModel;
+import data_access.analysis.rank_item.RankItemDataAccessObject;
+import interface_adapter.analysis.rank_item.RankItemController;
+import interface_adapter.analysis.rank_item.RankItemPresenter;
+import interface_adapter.analysis.rank_item.RankItemViewModel;
 import java.util.Objects;
 import javax.swing.JTabbedPane;
 import use_case.analysis.rank_item.RankItemInteractor;
-import view.analysis.AnalyticsView;
+import view.analysis.rank_item.AnalyticsView;
 
 /**
  * Wires analytics and order-priority recommendations (Heng). Adds the

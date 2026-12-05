@@ -1,4 +1,4 @@
-package interface_adapter.analysis;
+package interface_adapter.analysis.rank_item;
 
 import interface_adapter.session.CurrentSession;
 import java.util.ArrayList;

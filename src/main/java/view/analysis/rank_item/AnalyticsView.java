@@ -1,10 +1,10 @@
-package view.analysis;
+package view.analysis.rank_item;
 
-import interface_adapter.analysis.RankItemController;
-import interface_adapter.analysis.RankItemRow;
-import interface_adapter.analysis.RankItemState;
-import interface_adapter.analysis.RankItemViewModel;
-import interface_adapter.analysis.RankItemViewModelListener;
+import interface_adapter.analysis.rank_item.RankItemController;
+import interface_adapter.analysis.rank_item.RankItemRow;
+import interface_adapter.analysis.rank_item.RankItemState;
+import interface_adapter.analysis.rank_item.RankItemViewModel;
+import interface_adapter.analysis.rank_item.RankItemViewModelListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;

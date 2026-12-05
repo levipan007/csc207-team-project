@@ -1,4 +1,4 @@
-package interface_adapter.analysis;
+package interface_adapter.analysis.rank_item;
 
 /** One display-ready line of the item ranking. All values are already formatted for the screen. */
 public final class RankItemRow {
