@@ -54,4 +54,16 @@ class OwnerTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new Owner("o1", "talha", "secret123", "Talha", "talha.mail.com", "t1"));
     }
+
+    @Test
+    void withProfileChangesOnlyNameAndEmail() {
+        Owner owner = new Owner("o1", "talha", "secret123", "Talha", "", "t1");
+        Owner changed = owner.withProfile("Talha Efe", "talha@mail.com");
+        assertEquals("Talha Efe", changed.getDisplayName());
+        assertEquals("talha@mail.com", changed.getEmail());
+        assertEquals("talha", changed.getUsername());
+        assertEquals("secret123", changed.getPasswordHash());
+        assertEquals("Talha", owner.getDisplayName());
+        assertThrows(IllegalArgumentException.class, () -> owner.withProfile("", ""));
+    }
 }

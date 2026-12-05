@@ -68,4 +68,9 @@ public class Owner {
     public String getTruckId() {
         return truckId;
     }
+
+    /** Returns a copy with a new name and email. The same rules as the constructor apply. */
+    public Owner withProfile(String newDisplayName, String newEmail) {
+        return new Owner(id, username, passwordHash, newDisplayName, newEmail, truckId);
+    }
 }
