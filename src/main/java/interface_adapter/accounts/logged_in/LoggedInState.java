@@ -5,6 +5,10 @@ public class LoggedInState {
     private String username = "";
     private String displayName = "";
     private String truckName = "";
+    private String email = "";
+    private String cuisine = "";
+    private String message = "";
+    private boolean error;
 
     public String getUsername() {
         return username;
@@ -28,5 +32,40 @@ public class LoggedInState {
 
     public void setTruckName(String truckName) {
         this.truckName = truckName == null ? "" : truckName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email == null ? "" : email;
+    }
+
+    public String getCuisine() {
+        return cuisine;
+    }
+
+    public void setCuisine(String cuisine) {
+        this.cuisine = cuisine == null ? "" : cuisine;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public boolean isError() {
+        return error;
+    }
+
+    /** A normal message, e.g. "Profile saved." */
+    public void setMessage(String message) {
+        this.message = message == null ? "" : message;
+        this.error = false;
+    }
+
+    public void setError(String errorMessage) {
+        this.message = errorMessage == null ? "" : errorMessage;
+        this.error = true;
     }
 }

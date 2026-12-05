@@ -7,14 +7,23 @@ public class LoginOutputData {
     private final String username;
     private final String displayName;
     private final String truckName;
+    private final String email;
+    private final String cuisine;
 
     public LoginOutputData(String ownerId, String truckId, String username, String displayName,
                            String truckName) {
+        this(ownerId, truckId, username, displayName, truckName, "", "");
+    }
+
+    public LoginOutputData(String ownerId, String truckId, String username, String displayName,
+                           String truckName, String email, String cuisine) {
         this.ownerId = ownerId;
         this.truckId = truckId;
         this.username = username;
         this.displayName = displayName;
         this.truckName = truckName;
+        this.email = email;
+        this.cuisine = cuisine;
     }
 
     public String getOwnerId() {
@@ -35,5 +44,13 @@ public class LoginOutputData {
 
     public String getTruckName() {
         return truckName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getCuisine() {
+        return cuisine;
     }
 }
