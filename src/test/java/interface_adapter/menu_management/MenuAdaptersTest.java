@@ -26,6 +26,7 @@ import use_case.menu_management.edit_menu_item.EditMenuItemOutputData;
 import use_case.menu_management.menu.MenuItemData;
 import use_case.menu_management.view_menu.ViewMenuOutputData;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -98,8 +99,11 @@ class MenuAdaptersTest {
         CurrentSession session = new CurrentSession();
         session.logIn("owner-A", "truck-A");
         AddMenuItemController controller = new AddMenuItemController(received::set, session);
+        controller.execute("Burger", "", "9.50", "");
+        String previousDraftId = received.get().getItemId();
         session.logIn("owner-B", "truck-B");
         controller.execute("Burger", "", "9.50", "");
+        assertNotEquals(previousDraftId, received.get().getItemId());
         assertEquals("truck-B", received.get().getTruckId());
     }
 

@@ -42,6 +42,24 @@ public final class JsonMenuDataAccessObject implements MenuDataAccess {
     }
 
     @Override
+    public MenuItem createIfAbsent(MenuItem item) {
+        Objects.requireNonNull(item, "A menu item is required.");
+        synchronized (lock) {
+            final Map<String, MenuItem> items = readItems();
+            final MenuItem previous = items.get(item.getId());
+            if (previous != null) {
+                if (!previous.getTruckId().equals(item.getTruckId())) {
+                    throw new DataAccessException("An item ID belongs to another truck.");
+                }
+                return previous;
+            }
+            items.put(item.getId(), item);
+            writeItems(items);
+            return item;
+        }
+    }
+
+    @Override
     public void save(MenuItem item) {
         Objects.requireNonNull(item, "A menu item is required.");
         synchronized (lock) {
@@ -51,12 +69,16 @@ public final class JsonMenuDataAccessObject implements MenuDataAccess {
                 throw new DataAccessException("An item ID cannot be moved to another truck.");
             }
             items.put(item.getId(), item);
-            final JSONArray rows = new JSONArray();
-            for (MenuItem stored : items.values()) {
-                rows.put(toJson(stored));
-            }
-            JsonFileStore.write(path, new JSONObject().put("schemaVersion", 1).put("items", rows));
+            writeItems(items);
         }
+    }
+
+    private void writeItems(Map<String, MenuItem> items) {
+        final JSONArray rows = new JSONArray();
+        for (MenuItem stored : items.values()) {
+            rows.put(toJson(stored));
+        }
+        JsonFileStore.write(path, new JSONObject().put("schemaVersion", 1).put("items", rows));
     }
 
     private Map<String, MenuItem> readItems() {

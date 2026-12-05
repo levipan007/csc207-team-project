@@ -45,6 +45,14 @@ public final class MenuTestSupport {
         public String requestedTruckId;
 
         @Override
+        public MenuItem createIfAbsent(MenuItem item) {
+            if (!items.containsKey(item.getId())) {
+                save(item);
+            }
+            return items.get(item.getId());
+        }
+
+        @Override
         public void save(MenuItem item) {
             saveCalls++;
             if (failSave) {
