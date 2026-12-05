@@ -51,7 +51,21 @@ class LoginFlowTest {
             assertNotNull(tabs);
             assertTrue(tabs.isVisible());
             assertFalse(findOrNull(root, LoginView.class).isVisible());
-            assertEquals("Truck: Taco Time", find(tabs, "settings.truck", JLabel.class).getText());
+            assertEquals("Taco Time", find(tabs, "settings.truckName", JTextField.class).getText());
+
+            text(tabs, "settings.displayName", "Talha Efe");
+            text(tabs, "settings.email", "talha@mail.com");
+            find(tabs, "settings.saveProfile", JButton.class).doClick();
+            assertEquals("Profile saved.", find(tabs, "settings.message", JLabel.class).getText());
+            assertEquals("Logged in as: Talha Efe", find(tabs, "settings.owner", JLabel.class).getText());
+
+            text(tabs, "settings.truckName", " ");
+            find(tabs, "settings.saveTruck", JButton.class).doClick();
+            assertEquals("Truck name is required.", find(tabs, "settings.message", JLabel.class).getText());
+            text(tabs, "settings.truckName", "Taco Palace");
+            text(tabs, "settings.cuisine", "Mexican");
+            find(tabs, "settings.saveTruck", JButton.class).doClick();
+            assertEquals("Truck saved.", find(tabs, "settings.message", JLabel.class).getText());
 
             find(tabs, "settings.logout", JButton.class).doClick();
             assertNull(findOrNull(root, JTabbedPane.class));

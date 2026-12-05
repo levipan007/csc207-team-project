@@ -3,6 +3,10 @@ package app;
 import data_access.AccountDataAccess;
 import data_access.JsonAccountDataAccessObject;
 import interface_adapter.ViewManagerModel;
+import interface_adapter.accounts.edit_profile.EditProfileController;
+import interface_adapter.accounts.edit_profile.EditProfilePresenter;
+import interface_adapter.accounts.edit_truck.EditTruckController;
+import interface_adapter.accounts.edit_truck.EditTruckPresenter;
 import interface_adapter.accounts.logged_in.LoggedInState;
 import interface_adapter.accounts.logged_in.LoggedInViewModel;
 import interface_adapter.accounts.login.LoginController;
@@ -18,6 +22,8 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import security.Pbkdf2PasswordHasher;
 import use_case.accounts.PasswordHasher;
+import use_case.accounts.edit_profile.EditProfileInteractor;
+import use_case.accounts.edit_truck.EditTruckInteractor;
 import use_case.accounts.login.LoginInteractor;
 import use_case.accounts.logout.LogoutInteractor;
 import use_case.accounts.sign_up.SignUpInteractor;
@@ -26,8 +32,8 @@ import view.accounts.SettingsView;
 import view.accounts.SignUpView;
 
 /**
- * Wires accounts and the truck profile (Talha): the sign up, login and logout use
- * cases, their screens, and the "Settings" tab.
+ * Wires accounts and the truck profile (Talha): the sign up, login, logout, edit
+ * profile and edit truck use cases, their screens, and the "Settings" tab.
  */
 public final class AccountsModule implements AppModule {
     private final AppContext context;
@@ -70,6 +76,11 @@ public final class AccountsModule implements AppModule {
             state.setDisplayName("Developer");
             state.setTruckName(context.getSession().getTruckId());
         }
-        tabs.addTab("Settings", new SettingsView(loggedInViewModel, logoutController));
+        EditProfileController editProfileController = new EditProfileController(new EditProfileInteractor(
+                accountDataAccess, new EditProfilePresenter(loggedInViewModel)), context.getSession());
+        EditTruckController editTruckController = new EditTruckController(new EditTruckInteractor(
+                accountDataAccess, new EditTruckPresenter(loggedInViewModel)), context.getSession());
+        tabs.addTab("Settings", new SettingsView(loggedInViewModel, editProfileController, editTruckController,
+                logoutController));
     }
 }
