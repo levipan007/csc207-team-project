@@ -309,7 +309,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
 
     private void editSelected() {
         MenuItemData item = selected();
-        if (item != null && !item.isArchived()) {
+        if (canModify(item)) {
             editingId = item.getId();
             editorTitle.setText("Edit menu item");
             saveButton.setText("Save changes");
@@ -324,14 +324,14 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
 
     private void changeSelectedAvailability() {
         MenuItemData item = selected();
-        if (item != null && !item.isArchived()) {
+        if (canModify(item)) {
             availabilityController.execute(item.getId(), !item.isAvailable());
         }
     }
 
     private void archiveSelected() {
         MenuItemData item = selected();
-        if (item != null && !item.isArchived() && confirmArchive.test(item.getName())) {
+        if (canModify(item) && confirmArchive.test(item.getName())) {
             archiveController.execute(item.getId());
         }
     }
@@ -400,9 +400,13 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         return row < 0 ? null : tableModel.getItem(table.convertRowIndexToModel(row));
     }
 
+    private static boolean canModify(MenuItemData item) {
+        return item != null && !item.isArchived();
+    }
+
     private void updateActions() {
         MenuItemData item = selected();
-        boolean editable = item != null && !item.isArchived();
+        boolean editable = canModify(item);
         editButton.setEnabled(editable);
         archiveButton.setEnabled(editable);
         availabilityButton.setEnabled(editable);
