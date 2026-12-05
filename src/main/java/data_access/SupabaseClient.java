@@ -81,6 +81,16 @@ public final class SupabaseClient {
         send(request, table);
     }
 
+    /** Inserts a new ID atomically, leaving any existing row unchanged. */
+    void insertIfAbsent(String table, JSONObject row) {
+        final HttpRequest request = base(table, "on_conflict=id")
+                .header("Content-Type", "application/json")
+                .header("Prefer", "resolution=ignore-duplicates,return=minimal")
+                .POST(HttpRequest.BodyPublishers.ofString(row.toString(), StandardCharsets.UTF_8))
+                .build();
+        send(request, table);
+    }
+
     /** A PostgREST equality filter value, URL-encoded: {@code eq.<value>}. */
     static String eq(String value) {
         return "eq." + URLEncoder.encode(Objects.requireNonNull(value), StandardCharsets.UTF_8).replace("+", "%20");
@@ -101,7 +111,7 @@ public final class SupabaseClient {
             response = transport.send(request);
         }
         catch (IOException exception) {
-            throw new DataAccessException("Cannot reach Supabase; check your connection. Nothing was changed.",
+            throw new DataAccessException("Could not confirm the Supabase request; check your connection.",
                     exception);
         }
         catch (InterruptedException exception) {

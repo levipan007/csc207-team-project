@@ -1,6 +1,7 @@
 package app;
 
 import data_access.JsonMenuDataAccessObject;
+import data_access.MenuDataAccess;
 import entity.MenuItem;
 import java.awt.Component;
 import java.awt.Container;
@@ -9,6 +10,8 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -21,8 +24,10 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import use_case.shared.DataAccessException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Exercises real screen actions through the assembled CA engines and JSON adapters. */
@@ -98,6 +103,63 @@ class AppBuilderIntegrationTest {
     }
 
     @Test
+    void retryAfterCommittedAddWithLostAcknowledgementDoesNotCreateAnotherItem() throws Exception {
+        final LostAcknowledgementMenuDataAccess storage = new LostAcknowledgementMenuDataAccess(directory);
+        SwingUtilities.invokeAndWait(() -> {
+            final JTabbedPane app = new AppBuilder(directory, "truck-1", ignored -> true,
+                    storage, truck -> Collections.emptyList()).buildPanel();
+            final Container menu = (Container) app.getComponentAt(0);
+            final JTable table = find(menu, "menu.table", JTable.class);
+            final JTextField name = find(menu, "menu.name", JTextField.class);
+            final JTextArea description = find(menu, "menu.description", JTextArea.class);
+            final JTextField price = find(menu, "menu.price", JTextField.class);
+            final JButton save = find(menu, "menu.save", JButton.class);
+            name.setText("Classic burger");
+            description.setText("Grilled patty");
+            price.setText("9.50");
+
+            // The server commits the first create, but the client receives only an I/O failure.
+            save.doClick();
+            final List<MenuItem> committed = storage.getAllForTruck("truck-1");
+            assertEquals(1, committed.size());
+            final String committedId = committed.get(0).getId();
+            assertEquals(0, table.getRowCount(), "A failed acknowledgement cannot be reported as success.");
+            assertTrue(find(menu, "menu.message", JTextArea.class).getText().contains("Could not confirm"));
+            assertEquals("Classic burger", name.getText());
+
+            // Refresh may reveal the committed row; it must not turn the still-open form into a new create.
+            find(menu, "menu.refresh", JButton.class).doClick();
+            assertEquals(1, table.getRowCount());
+            price.setText("12.00");
+            save.doClick();
+            assertEquals(950L, table.getValueAt(0, 1));
+            assertEquals("12.00", price.getText());
+            assertTrue(find(menu, "menu.message", JTextArea.class).getText().contains("different details"));
+            price.setText("9.50");
+            save.doClick();
+            final List<MenuItem> retried = storage.getAllForTruck("truck-1");
+            assertEquals(1, retried.size(),
+                    "Retrying the same Add form must reuse its create identity after a lost acknowledgement.");
+            assertEquals(committedId, retried.get(0).getId());
+            assertEquals(1, table.getRowCount());
+            assertEquals("", name.getText());
+
+            // Identical values on an explicitly new form are a new item, not deduplication by name.
+            find(menu, "menu.new", JButton.class).doClick();
+            name.setText("Classic burger");
+            description.setText("Grilled patty");
+            price.setText("9.50");
+            save.doClick();
+            assertEquals(2, table.getRowCount());
+        });
+        final List<MenuItem> reopened = new JsonMenuDataAccessObject(directory).getAllForTruck("truck-1");
+        assertEquals(2, reopened.size(),
+                "The retry and the separate new form must also have the correct persisted result.");
+        assertNotEquals(reopened.get(0).getId(), reopened.get(1).getId());
+        assertTrue(reopened.stream().allMatch(item -> "Classic burger".equals(item.getName())));
+    }
+
+    @Test
     void everyAreaAddsItsTabsInOrder() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             final JTabbedPane app = new AppBuilder(directory, "truck-1").buildPanel();
@@ -119,6 +181,35 @@ class AppBuilderIntegrationTest {
             assertEquals(0, find(menu, "menu.table", JTable.class).getRowCount());
         });
         assertEquals(1, new JsonMenuDataAccessObject(directory).getAllForTruck("truck-2").size());
+    }
+
+    /** A real local store whose first write commits successfully before its acknowledgement is lost. */
+    private static final class LostAcknowledgementMenuDataAccess implements MenuDataAccess {
+        private final JsonMenuDataAccessObject delegate;
+        private boolean loseNextAcknowledgement = true;
+
+        LostAcknowledgementMenuDataAccess(Path directory) {
+            delegate = new JsonMenuDataAccessObject(directory);
+        }
+
+        @Override
+        public MenuItem get(String itemId) { return delegate.get(itemId); }
+
+        @Override
+        public List<MenuItem> getAllForTruck(String truckId) { return delegate.getAllForTruck(truckId); }
+
+        @Override
+        public void save(MenuItem item) { delegate.save(item); }
+
+        @Override
+        public MenuItem createIfAbsent(MenuItem item) {
+            final MenuItem saved = delegate.createIfAbsent(item);
+            if (loseNextAcknowledgement) {
+                loseNextAcknowledgement = false;
+                throw new DataAccessException("The response was lost after the server committed the item.");
+            }
+            return saved;
+        }
     }
 
     private static <T extends Component> T find(Container root, String name, Class<T> type) {

@@ -344,6 +344,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
     }
 
     private void clearEditor() {
+        addController.clearDraft();
         editingId = null;
         editorTitle.setText("Add menu item");
         saveButton.setText("Add item");

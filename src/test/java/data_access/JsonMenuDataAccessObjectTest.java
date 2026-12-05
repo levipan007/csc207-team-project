@@ -26,6 +26,40 @@ class JsonMenuDataAccessObjectTest {
     Path directory;
 
     @Test
+    void createRetryReturnsPersistedEditsAndDoesNotRewriteTheFile() throws IOException {
+        final JsonMenuDataAccessObject dao = new JsonMenuDataAccessObject(directory);
+        final MenuItem original = item("a", "truck-a", "Taco", 1250);
+        assertEquals("a", dao.createIfAbsent(original).getId());
+        dao.save(original.withDetails("Updated taco", "Updated", 1500, "photo.png", "Mains", 9).archive());
+        final Path file = directory.resolve("menu.json");
+        final String beforeRetry = Files.readString(file);
+
+        final MenuItem result = new JsonMenuDataAccessObject(directory).createIfAbsent(original);
+
+        assertEquals("Updated taco", result.getName());
+        assertEquals(1500, result.getPriceCents());
+        assertEquals("Mains", result.getCategory());
+        assertEquals(9, result.getPrepTimeMinutes());
+        assertTrue(result.isArchived());
+        assertFalse(result.isAvailable());
+        assertEquals(beforeRetry, Files.readString(file));
+        assertEquals(1, dao.getAllForTruck("truck-a").size());
+    }
+
+    @Test
+    void createRejectsAnIdOwnedByAnotherTruckWithoutChangingIt() throws IOException {
+        final JsonMenuDataAccessObject dao = new JsonMenuDataAccessObject(directory);
+        dao.createIfAbsent(item("a", "truck-a", "Original", 100));
+        final String beforeConflict = Files.readString(directory.resolve("menu.json"));
+
+        assertThrows(DataAccessException.class,
+                () -> dao.createIfAbsent(item("a", "truck-b", "Conflicting", 200)));
+
+        assertEquals(beforeConflict, Files.readString(directory.resolve("menu.json")));
+        assertTrue(dao.getAllForTruck("truck-b").isEmpty());
+    }
+
+    @Test
     void missingFileStartsEmptyAndRestartRetainsEditsAndArchive() {
         final JsonMenuDataAccessObject first = new JsonMenuDataAccessObject(directory);
         assertTrue(first.getAllForTruck("truck-a").isEmpty());
@@ -103,6 +137,7 @@ class JsonMenuDataAccessObjectTest {
         Files.writeString(file, corrupt, StandardCharsets.UTF_8);
         assertThrows(DataAccessException.class, () -> dao.getAllForTruck("truck-a"));
         assertThrows(DataAccessException.class, () -> dao.save(item("a", "truck-a", "A", 100)));
+        assertThrows(DataAccessException.class, () -> dao.createIfAbsent(item("a", "truck-a", "A", 100)));
         assertEquals(corrupt, Files.readString(file));
 
         Files.writeString(file, "");

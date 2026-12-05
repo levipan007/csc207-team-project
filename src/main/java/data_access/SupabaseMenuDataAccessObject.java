@@ -39,6 +39,20 @@ public final class SupabaseMenuDataAccessObject implements MenuDataAccess {
     }
 
     @Override
+    public MenuItem createIfAbsent(MenuItem item) {
+        Objects.requireNonNull(item, "A menu item is required.");
+        client.insertIfAbsent(TABLE, toRow(item));
+        final MenuItem stored = get(item.getId());
+        if (stored == null) {
+            throw new DataAccessException("Could not confirm the stored menu item. Retry with the same item ID.");
+        }
+        if (!stored.getTruckId().equals(item.getTruckId())) {
+            throw new DataAccessException("An item ID belongs to another truck.");
+        }
+        return stored;
+    }
+
+    @Override
     public void save(MenuItem item) {
         Objects.requireNonNull(item, "A menu item is required.");
         final MenuItem previous = get(item.getId());

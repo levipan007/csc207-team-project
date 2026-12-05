@@ -4,11 +4,14 @@ import interface_adapter.session.CurrentSession;
 import use_case.menu_management.add_menu_item.AddMenuItemInputBoundary;
 import use_case.menu_management.add_menu_item.AddMenuItemInputData;
 import java.util.Objects;
+import java.util.UUID;
 
 /** Starts the AddMenuItem use case with the truck in the current session. */
 public final class AddMenuItemController {
     private final AddMenuItemInputBoundary inputBoundary;
     private final CurrentSession session;
+    private String draftItemId;
+    private String draftTruckId;
 
     public AddMenuItemController(AddMenuItemInputBoundary inputBoundary, CurrentSession session) {
         this.inputBoundary = Objects.requireNonNull(inputBoundary);
@@ -16,6 +19,17 @@ public final class AddMenuItemController {
     }
 
     public void execute(String name, String description, String price, String imageReference) {
-        inputBoundary.execute(new AddMenuItemInputData(session.getTruckId(), name, description, price, imageReference));
+        final String truckId = session.getTruckId();
+        if (draftItemId == null || !truckId.equals(draftTruckId)) {
+            draftItemId = UUID.randomUUID().toString();
+            draftTruckId = truckId;
+        }
+        inputBoundary.execute(new AddMenuItemInputData(truckId, draftItemId, name, description, price, imageReference));
+    }
+
+    /** The form was cleared after a confirmed save, or the owner chose to start over. */
+    public void clearDraft() {
+        draftItemId = null;
+        draftTruckId = null;
     }
 }

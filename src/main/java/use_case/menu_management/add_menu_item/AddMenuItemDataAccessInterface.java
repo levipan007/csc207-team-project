@@ -4,6 +4,6 @@ import entity.MenuItem;
 
 /** Storage operations needed by this use case. */
 public interface AddMenuItemDataAccessInterface {
-    /** Saves an immutable replacement; failure must leave the stored item unchanged. */
-    void save(MenuItem item);
+    /** Inserts once per ID. On retry, returns this truck's stored item without changing it. */
+    MenuItem createIfAbsent(MenuItem item);
 }

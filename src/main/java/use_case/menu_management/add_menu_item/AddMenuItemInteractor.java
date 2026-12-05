@@ -2,8 +2,6 @@ package use_case.menu_management.add_menu_item;
 
 import entity.MenuItem;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.function.Supplier;
 import use_case.shared.DataAccessException;
 import use_case.menu_management.menu.MenuItemData;
 import use_case.menu_management.menu.MenuValidation;
@@ -12,18 +10,11 @@ import use_case.menu_management.menu.MenuValidation;
 public final class AddMenuItemInteractor implements AddMenuItemInputBoundary {
     private final AddMenuItemDataAccessInterface dataAccess;
     private final AddMenuItemOutputBoundary presenter;
-    private final Supplier<String> idSupplier;
 
     public AddMenuItemInteractor(AddMenuItemDataAccessInterface dataAccess,
                                  AddMenuItemOutputBoundary presenter) {
-        this(dataAccess, presenter, () -> UUID.randomUUID().toString());
-    }
-
-    public AddMenuItemInteractor(AddMenuItemDataAccessInterface dataAccess,
-                                 AddMenuItemOutputBoundary presenter, Supplier<String> idSupplier) {
         this.dataAccess = Objects.requireNonNull(dataAccess, "dataAccess");
         this.presenter = Objects.requireNonNull(presenter, "presenter");
-        this.idSupplier = Objects.requireNonNull(idSupplier, "idSupplier");
     }
 
     @Override
@@ -35,20 +26,25 @@ public final class AddMenuItemInteractor implements AddMenuItemInputBoundary {
         final MenuItem item;
         try {
             long cents = MenuValidation.parsePriceCents(inputData.getPrice());
-            item = new MenuItem(idSupplier.get(), inputData.getTruckId(), inputData.getName(),
+            item = new MenuItem(inputData.getItemId(), inputData.getTruckId(), inputData.getName(),
                     inputData.getDescription(), cents, inputData.getImageReference(), true, false);
         }
         catch (IllegalArgumentException exception) {
             presenter.prepareFailView(exception.getMessage());
             return;
         }
+        final MenuItem saved;
         try {
-            dataAccess.save(item);
+            saved = dataAccess.createIfAbsent(item);
         }
         catch (DataAccessException exception) {
-            presenter.prepareFailView("Could not save the menu item. Please try again.");
+            presenter.prepareFailView("Could not confirm the save. Try Add item again with the same details.");
             return;
         }
-        presenter.prepareSuccessView(new AddMenuItemOutputData(new MenuItemData(item)));
+        final boolean matchesForm = saved.getName().equals(item.getName())
+                && saved.getPriceCents() == item.getPriceCents()
+                && saved.getDescription().equals(item.getDescription())
+                && saved.getImageReference().equals(item.getImageReference());
+        presenter.prepareSuccessView(new AddMenuItemOutputData(new MenuItemData(saved), matchesForm));
     }
 }
