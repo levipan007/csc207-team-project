@@ -34,6 +34,10 @@ public class LoginPresenter implements LoginOutputBoundary {
         loggedInState.setUsername(outputData.getUsername());
         loggedInState.setDisplayName(outputData.getDisplayName());
         loggedInState.setTruckName(outputData.getTruckName());
+        loggedInState.setEmail(outputData.getEmail());
+        loggedInState.setCuisine(outputData.getCuisine());
+        loggedInState.setMessage("");
+        loggedInState.setChangedPart(LoggedInState.ALL);
         loggedInViewModel.notifyStateChanged();
 
         // Clear the login screen for next time.
