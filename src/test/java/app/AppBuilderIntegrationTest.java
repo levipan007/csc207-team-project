@@ -36,6 +36,27 @@ class AppBuilderIntegrationTest {
     Path directory;
 
     @Test
+    void addedItemKeepsItsCategoryAndPrepTimeAfterReopening() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTabbedPane app = new AppBuilder(directory, "truck-1").buildPanel();
+            find(app, "menu.name", JTextField.class).setText("Chicken Taco");
+            find(app, "menu.price", JTextField.class).setText("5.00");
+            find(app, "menu.category", JTextField.class).setText("Tacos");
+            find(app, "menu.prepTime", JTextField.class).setText("5");
+            find(app, "menu.save", JButton.class).doClick();
+
+            JTabbedPane reopened = new AppBuilder(directory, "truck-1").buildPanel();
+            JTable table = find(reopened, "menu.table", JTable.class);
+            assertEquals(1, table.getRowCount());
+            assertEquals("Chicken Taco", table.getValueAt(0, 0));
+            table.setRowSelectionInterval(0, 0);
+            find(reopened, "menu.edit", JButton.class).doClick();
+            assertEquals("Tacos", find(reopened, "menu.category", JTextField.class).getText());
+            assertEquals("5", find(reopened, "menu.prepTime", JTextField.class).getText());
+        });
+    }
+
+    @Test
     void screenActionsPersistReloadAndLeaveHistoricalRevenueUnchanged() throws Exception {
         Files.copy(Paths.get("docs", "fixtures", "completed-sales.example.json"),
                 directory.resolve("completed-sales.json"));
