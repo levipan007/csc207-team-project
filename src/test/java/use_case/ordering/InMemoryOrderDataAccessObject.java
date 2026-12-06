@@ -9,6 +9,7 @@ import use_case.ordering.finish_order.FinishOrderDataAccessInterface;
 import use_case.ordering.mark_ready.MarkReadyDataAccessInterface;
 import use_case.ordering.place_order.PlaceOrderDataAccessInterface;
 import use_case.ordering.start_cooking.StartCookingDataAccessInterface;
+import use_case.ordering.view_open_orders.ViewOpenOrdersDataAccessInterface;
 import use_case.shared.DataAccessException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ import java.util.Optional;
  */
 public final class InMemoryOrderDataAccessObject implements PlaceOrderDataAccessInterface,
         EditOrderDataAccessInterface, CancelOrderDataAccessInterface, StartCookingDataAccessInterface,
-        MarkReadyDataAccessInterface, FinishOrderDataAccessInterface {
+        MarkReadyDataAccessInterface, FinishOrderDataAccessInterface, ViewOpenOrdersDataAccessInterface {
     private final Map<String, Order> orders = new LinkedHashMap<>();
     private boolean failNextSave;
     private int saveCount;
@@ -61,6 +62,7 @@ public final class InMemoryOrderDataAccessObject implements PlaceOrderDataAccess
         return Optional.of(copy(order));
     }
 
+    @Override
     public List<Order> findOpenOrders(String truckId) {
         final List<Order> result = new ArrayList<>();
         for (Order order : orders.values()) {

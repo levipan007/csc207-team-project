@@ -67,12 +67,15 @@ public class OrderBoardPresenterSupport {
     }
 
     private static OrderTicketRow toTicket(OrderData order) {
-        final List<String> lines = new ArrayList<>();
+        final List<String> text = new ArrayList<>();
+        final List<TicketLine> lines = new ArrayList<>();
         for (OrderLineData line : order.getLines()) {
-            lines.add(itemLine(line));
+            text.add(itemLine(line));
+            lines.add(new TicketLine(line.getMenuItemId(), line.getName(), line.getUnitPriceCents(),
+                    line.getQuantity(), line.getNote()));
         }
-        return new OrderTicketRow(order.getId(), order.getOrderNumber(), lines, statusLabel(order.getStatus()),
-                order.getStatus(), order.getCreatedAt());
+        return new OrderTicketRow(order.getId(), order.getOrderNumber(), text, statusLabel(order.getStatus()),
+                order.getStatus(), order.getCreatedAt()).withLines(lines);
     }
 
     private static boolean isOpen(String status) {
