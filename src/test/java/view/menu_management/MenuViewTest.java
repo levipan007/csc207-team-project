@@ -162,6 +162,28 @@ class MenuViewTest {
     }
 
     @Test
+    void showsCategoryAndSortsPrepTimeByMinutes() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Harness h = new Harness(true);
+            MenuItem taco = new MenuItem("taco", "truck-A", "Taco", "", 500, "", true, false, "Mains", 12);
+            MenuItem juice = new MenuItem("juice", "truck-A", "Juice", "", 400, "", true, false, "Drinks", 3);
+            new ViewMenuPresenter(h.model).prepareSuccessView(new ViewMenuOutputData(Arrays.asList(
+                    new MenuItemData(taco), new MenuItemData(juice))));
+
+            JTable table = h.table();
+            int category = table.getColumn("Category").getModelIndex();
+            int prepTime = table.getColumn("Prep (min)").getModelIndex();
+            table.getRowSorter().toggleSortOrder(prepTime);
+
+            assertEquals("Juice", table.getValueAt(0, 0));
+            assertEquals("Drinks", table.getValueAt(0, category));
+            assertEquals(3, table.getValueAt(0, prepTime));
+            assertEquals("Taco", table.getValueAt(1, 0));
+            assertEquals(12, table.getValueAt(1, prepTime));
+        });
+    }
+
+    @Test
     void savedImageReferenceReloadsAThumbnailAndMissingImageUsesPlaceholder() throws Exception {
         Path photo = imageDirectory.resolve("burger.png");
         ImageIO.write(new BufferedImage(20, 10, BufferedImage.TYPE_INT_RGB), "png", photo.toFile());

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "burger",
+      "truckId": "truck-1",
+      "name": "Burger",
+      "description": "",
+      "priceCents": 600,
+      "imageReference": "",
+      "available": true,
+      "archived": false
+    },
+    {
+      "id": "lemonade",
+      "truckId": "truck-1",
+      "name": "Lemonade",
+      "description": "",
+      "priceCents": 350,
+      "imageReference": "",
+      "available": true,
+      "archived": false,
+      "category": "Drinks",
+      "prepTimeMinutes": 4
+    }
+  ]
+}
