@@ -3,6 +3,7 @@ package interface_adapter.accounts;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.accounts.edit_profile.EditProfilePresenter;
 import interface_adapter.accounts.edit_truck.EditTruckPresenter;
+import interface_adapter.accounts.logged_in.LoggedInState;
 import interface_adapter.accounts.logged_in.LoggedInViewModel;
 import interface_adapter.accounts.login.LoginPresenter;
 import interface_adapter.accounts.login.LoginViewModel;
@@ -52,6 +53,7 @@ class AccountsPresentersTest {
         assertEquals("t1", session.getTruckId());
         assertEquals(LoggedInViewModel.VIEW_NAME, viewManagerModel.getCurrentViewName());
         assertEquals("Taco Time", loggedInViewModel.getState().getTruckName());
+        assertEquals(LoggedInState.ALL, loggedInViewModel.getState().getChangedPart());
         assertEquals("", loginViewModel.getState().getMessage());
 
         new LogoutPresenter(viewManagerModel, loggedInViewModel, loginViewModel, session)
@@ -68,12 +70,14 @@ class AccountsPresentersTest {
         profile.prepareSuccessView(new EditProfileOutputData("Talha Efe", "talha@mail.com"));
         assertEquals("Talha Efe", loggedInViewModel.getState().getDisplayName());
         assertEquals("Profile saved.", loggedInViewModel.getState().getMessage());
+        assertEquals(LoggedInState.PROFILE, loggedInViewModel.getState().getChangedPart());
 
         EditTruckPresenter truck = new EditTruckPresenter(loggedInViewModel);
         truck.prepareFailView("Truck name is required.");
         assertTrue(loggedInViewModel.getState().isError());
         truck.prepareSuccessView(new EditTruckOutputData("Taco Palace", "Mexican"));
         assertEquals("Taco Palace", loggedInViewModel.getState().getTruckName());
+        assertEquals(LoggedInState.TRUCK, loggedInViewModel.getState().getChangedPart());
         assertFalse(loggedInViewModel.getState().isError());
     }
 

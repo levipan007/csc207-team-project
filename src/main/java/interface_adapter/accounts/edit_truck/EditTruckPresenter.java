@@ -19,6 +19,7 @@ public class EditTruckPresenter implements EditTruckOutputBoundary {
         state.setTruckName(outputData.getName());
         state.setCuisine(outputData.getCuisine());
         state.setMessage("Truck saved.");
+        state.setChangedPart(LoggedInState.TRUCK);
         viewModel.notifyStateChanged();
     }
 

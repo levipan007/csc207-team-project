@@ -74,6 +74,47 @@ class LoginFlowTest {
     }
 
     @Test
+    void savingOneSettingsFormKeepsUnsavedChangesInTheOther() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JPanel root = new AppBuilder(directory, "unused", ignored -> true).buildWithLogin();
+            find(root, "login.toSignUp", JButton.class).doClick();
+            text(root, "signUp.username", "talha");
+            password(root, "signUp.password", "secret123");
+            password(root, "signUp.repeatPassword", "secret123");
+            text(root, "signUp.displayName", "Talha");
+            text(root, "signUp.truckName", "Taco Time");
+            find(root, "signUp.submit", JButton.class).doClick();
+            password(root, "login.password", "secret123");
+            find(root, "login.submit", JButton.class).doClick();
+            JTabbedPane tabs = findOrNull(root, JTabbedPane.class);
+
+            // Change both forms, then save only the profile.
+            text(tabs, "settings.displayName", "Talha Efe");
+            text(tabs, "settings.truckName", "Taco Palace");
+            find(tabs, "settings.saveProfile", JButton.class).doClick();
+            assertEquals("Profile saved.", find(tabs, "settings.message", JLabel.class).getText());
+            assertEquals("Taco Palace", find(tabs, "settings.truckName", JTextField.class).getText());
+
+            // Now the other way around: change both, save only the truck.
+            text(tabs, "settings.email", "talha@mail.com");
+            find(tabs, "settings.saveTruck", JButton.class).doClick();
+            assertEquals("Truck saved.", find(tabs, "settings.message", JLabel.class).getText());
+            assertEquals("talha@mail.com", find(tabs, "settings.email", JTextField.class).getText());
+            assertEquals("Taco Palace", find(tabs, "settings.truckName", JTextField.class).getText());
+            assertEquals("Talha Efe", find(tabs, "settings.displayName", JTextField.class).getText());
+
+            // Logging out and back in shows what was actually saved, in both forms.
+            find(tabs, "settings.logout", JButton.class).doClick();
+            password(root, "login.password", "secret123");
+            find(root, "login.submit", JButton.class).doClick();
+            tabs = findOrNull(root, JTabbedPane.class);
+            assertEquals("Talha Efe", find(tabs, "settings.displayName", JTextField.class).getText());
+            assertEquals("", find(tabs, "settings.email", JTextField.class).getText());
+            assertEquals("Taco Palace", find(tabs, "settings.truckName", JTextField.class).getText());
+        });
+    }
+
+    @Test
     void signUpErrorsStayOnTheSignUpScreen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             JPanel root = new AppBuilder(directory, "unused", ignored -> true).buildWithLogin();

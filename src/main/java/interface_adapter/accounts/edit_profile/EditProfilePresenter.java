@@ -19,6 +19,7 @@ public class EditProfilePresenter implements EditProfileOutputBoundary {
         state.setDisplayName(outputData.getDisplayName());
         state.setEmail(outputData.getEmail());
         state.setMessage("Profile saved.");
+        state.setChangedPart(LoggedInState.PROFILE);
         viewModel.notifyStateChanged();
     }
 

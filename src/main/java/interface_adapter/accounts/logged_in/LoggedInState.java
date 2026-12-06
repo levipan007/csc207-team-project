@@ -2,6 +2,11 @@ package interface_adapter.accounts.logged_in;
 
 /** Who is logged in, shown on the Settings tab. */
 public class LoggedInState {
+    /** Which part of the Settings tab should show the saved values again. */
+    public static final String ALL = "all";
+    public static final String PROFILE = "profile";
+    public static final String TRUCK = "truck";
+
     private String username = "";
     private String displayName = "";
     private String truckName = "";
@@ -9,6 +14,7 @@ public class LoggedInState {
     private String cuisine = "";
     private String message = "";
     private boolean error;
+    private String changedPart = ALL;
 
     public String getUsername() {
         return username;
@@ -67,5 +73,18 @@ public class LoggedInState {
     public void setError(String errorMessage) {
         this.message = errorMessage == null ? "" : errorMessage;
         this.error = true;
+    }
+
+    public String getChangedPart() {
+        return changedPart;
+    }
+
+    /**
+     * ALL after logging in, PROFILE after saving the profile, TRUCK after saving the
+     * truck. The Settings tab only refreshes that part, so unsaved typing in the
+     * other form is kept.
+     */
+    public void setChangedPart(String changedPart) {
+        this.changedPart = changedPart == null ? ALL : changedPart;
     }
 }

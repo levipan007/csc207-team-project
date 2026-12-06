@@ -87,12 +87,19 @@ public class SettingsView extends JPanel implements LoggedInViewModelListener {
     public void stateChanged() {
         LoggedInState state = viewModel.getState();
         ownerLabel.setText("Logged in as: " + state.getDisplayName());
+        // After a failed save, keep what the owner typed so they can fix it.
+        // After a successful save, only refresh the form that was saved, so unsaved
+        // changes in the other form are not lost.
         if (!state.isError()) {
-            // After a failed save, keep what the owner typed so they can fix it.
-            displayNameField.setText(state.getDisplayName());
-            emailField.setText(state.getEmail());
-            truckNameField.setText(state.getTruckName());
-            cuisineField.setText(state.getCuisine());
+            String part = state.getChangedPart();
+            if (LoggedInState.ALL.equals(part) || LoggedInState.PROFILE.equals(part)) {
+                displayNameField.setText(state.getDisplayName());
+                emailField.setText(state.getEmail());
+            }
+            if (LoggedInState.ALL.equals(part) || LoggedInState.TRUCK.equals(part)) {
+                truckNameField.setText(state.getTruckName());
+                cuisineField.setText(state.getCuisine());
+            }
         }
         messageLabel.setText(state.getMessage().isEmpty() ? " " : state.getMessage());
         messageLabel.setForeground(state.isError() ? Color.RED.darker() : new Color(0, 120, 0));
