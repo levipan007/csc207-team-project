@@ -5,8 +5,13 @@ import use_case.menu_management.archive_menu_item.ArchiveMenuItemDataAccessInter
 import use_case.menu_management.change_availability.ChangeAvailabilityDataAccessInterface;
 import use_case.menu_management.edit_menu_item.EditMenuItemDataAccessInterface;
 import use_case.menu_management.view_menu.ViewMenuDataAccessInterface;
+import use_case.ordering.place_order.PlaceOrderMenuDataAccessInterface;
 
-/** Every menu use case's storage needs, so the app can swap JSON for Supabase in one place. */
+/**
+ * Every menu use case's storage needs, so the app can swap JSON for Supabase in one place.
+ * Ordering reads the menu through it too.
+ */
 public interface MenuDataAccess extends AddMenuItemDataAccessInterface, EditMenuItemDataAccessInterface,
-        ArchiveMenuItemDataAccessInterface, ChangeAvailabilityDataAccessInterface, ViewMenuDataAccessInterface {
+        ArchiveMenuItemDataAccessInterface, ChangeAvailabilityDataAccessInterface, ViewMenuDataAccessInterface,
+        PlaceOrderMenuDataAccessInterface {
 }
