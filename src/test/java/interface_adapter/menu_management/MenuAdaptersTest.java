@@ -67,6 +67,19 @@ class MenuAdaptersTest {
     }
 
     @Test
+    void addRetryKeepsChangedDraftAndExplainsWhenTheStoredItemWasArchived() {
+        MenuViewModel model = new MenuViewModel();
+        MenuItemData archived = new MenuItemData(item().archive());
+        new AddMenuItemPresenter(model).prepareSuccessView(new AddMenuItemOutputData(archived, false));
+
+        MenuState state = model.getState();
+        assertTrue(state.getMessage().contains("archived"));
+        assertTrue(state.getMessage().contains("New item"));
+        assertFalse(state.shouldCloseEditor());
+        assertTrue(state.getItems().get(0).isArchived());
+    }
+
+    @Test
     void listingReplacesSnapshotAndDoesNotRequireASeparateScreenModel() {
         MenuViewModel model = new MenuViewModel();
         ViewMenuPresenter presenter = new ViewMenuPresenter(model);

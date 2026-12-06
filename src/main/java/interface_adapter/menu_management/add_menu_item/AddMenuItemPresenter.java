@@ -10,8 +10,12 @@ public final class AddMenuItemPresenter extends MenuPresenterSupport implements 
     public AddMenuItemPresenter(MenuViewModel viewModel) { super(viewModel); }
     @Override
     public void prepareSuccessView(AddMenuItemOutputData output) {
-        String message = output.matchesForm() ? "Menu item saved."
-                : "This item was already saved with different details. Use Edit selected to change it.";
+        String message = "Menu item saved.";
+        if (output.getItem().isArchived()) {
+            message = "This item was already saved and archived. Choose New item to add another.";
+        } else if (!output.matchesForm()) {
+            message = "This item was already saved with different details. Use Edit selected to change it.";
+        }
         presentItem(output.getItem(), message, output.matchesForm());
     }
 }
