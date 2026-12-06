@@ -9,15 +9,15 @@ Team: Talha Efe Ustun, Yiwei (Levi) Pan, Sophie Shu, and Heng Zhu.
 
 | Lead | Area | Planned features |
 | --- | --- | --- |
-| Talha | Accounts, cooking screen and audio | Login, sign-up, and editing the owner's profile and truck details; the cooking screen of open tickets; spoken ready-order announcements. |
+| Talha | Accounts and audio | Login, sign-up, log out, and editing the owner's profile and truck details; spoken ready-order announcements. |
 | Levi | Menu management and sales summary | Adding, editing, and archiving menu items, changing availability, categories and prep times, and viewing a sales summary. |
 | Heng | Recommendations and analytics | Order-priority recommendations, ranked items, sales insights such as busiest hours, and weekly earnings reports. |
 | Sophie | Ordering and order lifecycle | Taking, editing, cancelling, and completing orders; moving orders through cooking to ready; the app's visual design. |
 
 These features connect through shared menu and order data. Menu management and
 the sales-summary screen are runnable. The shared entities, including `Order`
-with its lifecycle, are in place. Login, signup, ordering screens, the cooking
-screen and recommendations are still in progress.
+with its lifecycle, are in place. Sign up, login and log out work. Ordering
+screens and recommendations are still in progress.
 
 ## Current implementation
 
@@ -98,16 +98,19 @@ User story: As a food truck owner, I want to sign up and log in so that I only s
 my own truck's menu, orders and sales. I also want to update my profile and my
 truck's details.
 
-Planned use cases:
+Use cases:
 
 | Use case | What happens | When it fails |
 | --- | --- | --- |
 | Sign up | Owner enters a username, password, name and truck name. A new account and truck are saved. | Username already taken, password too short, or missing fields. |
 | Log in | Owner enters username and password. The app opens with their truck. | Wrong username or password. |
+| Log out | Owner logs out from Settings and goes back to the login screen. | - |
 | Edit profile | Owner changes their name or email. | Invalid email or empty name. |
 | Edit truck | Owner changes the truck name or cuisine. | Empty truck name. |
 
-Progress so far: `Owner` and `Truck` entities with tests. Next is the Sign up use case.
+Progress so far: all five use cases work and have tests. Passwords are hashed with
+PBKDF2 and accounts are saved in `data/accounts.json`. `SpeechOrderAnnouncer` says
+"Order twelve is ready for pickup" and is ready for the mark ready step.
 
 ## Sophie's part: ordering and the order lifecycle
 
