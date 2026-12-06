@@ -188,6 +188,30 @@ class RankItemAdaptersTest {
     }
 
     @Test
+    void lastDayLeastSoldShowsOnlyThisPeriodsItems() {
+        // Taco sold an hour ago (in "Last day"); fries sold 30 hours ago (the day before).
+        CompletedSale taco = new CompletedSale("sale-1", "truck-A", Instant.now().minus(Duration.ofHours(1)),
+                List.of(new SaleLine("taco", "Taco", 500, 2)));
+        CompletedSale fries = new CompletedSale("sale-2", "truck-A", Instant.now().minus(Duration.ofHours(30)),
+                List.of(new SaleLine("fries", "Fries", 400, 3)));
+        RankItemViewModel model = new RankItemViewModel();
+        RankItemController controller = wholeFlow(truckId -> List.of(taco, fries), model);
+
+        controller.execute("P1D", "least");
+
+        // Fries didn't sell in the last day, so they must not top Least sold with 0 units.
+        assertEquals(1, model.getState().getRows().size());
+        assertEquals("Taco", model.getState().getRows().get(0).getItemName());
+
+        // Trending still compares with the day before, so fries show up there, dropping to 0.
+        controller.execute("P1D", "trending");
+        assertEquals(2, model.getState().getRows().size());
+        assertEquals("Taco", model.getState().getRows().get(0).getItemName());
+        assertEquals("Fries", model.getState().getRows().get(1).getItemName());
+        assertEquals("0", model.getState().getRows().get(1).getUnitsSold());
+    }
+
+    @Test
     void switchingToTrendingWithNoPreviousSalesClearsTheRows() {
         // One Burger sale two days ago: "Last 7 days" ranks it, but the 7 days before that are empty.
         CompletedSale burger = new CompletedSale("sale-1", "truck-A", Instant.now().minus(Duration.ofDays(2)),

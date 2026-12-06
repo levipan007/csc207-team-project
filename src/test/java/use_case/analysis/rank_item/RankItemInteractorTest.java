@@ -44,6 +44,24 @@ class RankItemInteractorTest {
     }
 
     @Test
+    void nonTrendingSortsLeaveOutItemsSoldOnlyLastPeriod() {
+        // This period: a taco. Last period: fries. Least sold would put fries first with 0 units
+        // if they were included, but only trending compares with last period.
+        List<CompletedSale> current = oneTacoSale();
+        List<CompletedSale> previous = List.of(new CompletedSale("sale-0", "truck-1",
+                Instant.now().minusSeconds(40 * 24 * 3600),
+                List.of(new SaleLine("fries", "Fries", 400, 3))));
+        RecordingPresenter presenter = new RecordingPresenter();
+
+        new RankItemInteractor(periods(current, previous), presenter).execute(input(new SortByLeastSold()));
+
+        assertEquals(1, presenter.successCalls);
+        List<ItemSalesTotal> items = presenter.result.getItems();
+        assertEquals(1, items.size());
+        assertEquals("taco", items.get(0).getItemId());
+    }
+
+    @Test
     void noPreviousSalesIsFineForNonTrendingSorts() {
         RankItemDataAccessInterface thisPeriodOnly = periods(oneTacoSale(), Collections.emptyList());
         RecordingPresenter presenter = new RecordingPresenter();
