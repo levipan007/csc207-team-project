@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
@@ -106,6 +107,32 @@ class MenuViewTest {
             assertFalse(button(h.view, "menu.edit").isEnabled());
             assertFalse(button(h.view, "menu.availability").isEnabled());
             assertFalse(button(h.view, "menu.archive").isEnabled());
+        });
+    }
+
+    @Test
+    void failedEditKeepsDraftAndSelectionWithoutResettingTheTable() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Harness h = new Harness(true);
+            h.list(item());
+            h.table().setRowSelectionInterval(0, 0);
+            button(h.view, "menu.edit").doClick();
+            text(h.view, "menu.name").setText("Burger draft");
+            text(h.view, "menu.price").setText("-1");
+            button(h.view, "menu.save").doClick();
+            assertEquals("item-1", h.edit.get().getItemId());
+            AtomicInteger tableChanges = new AtomicInteger();
+            h.table().getModel().addTableModelListener(event -> tableChanges.incrementAndGet());
+
+            new EditMenuItemPresenter(h.model).prepareFailView("Price must be greater than zero.");
+
+            assertEquals(0, tableChanges.get(), "An error message should not reset unchanged menu rows.");
+            assertEquals(0, h.table().getSelectedRow());
+            assertEquals("Burger", h.table().getValueAt(0, 0));
+            assertEquals("Burger draft", text(h.view, "menu.name").getText());
+            assertEquals("-1", text(h.view, "menu.price").getText());
+            assertEquals("Price must be greater than zero.",
+                    ((JTextArea) find(h.view, "menu.message")).getText());
         });
     }
 

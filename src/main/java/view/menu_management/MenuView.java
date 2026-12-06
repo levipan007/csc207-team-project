@@ -498,8 +498,10 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         private final String[] columns = {"Item", "Price", "Availability", "Description"};
         private List<MenuItemData> items = new ArrayList<>();
         void setItems(List<MenuItemData> value) {
-            items = new ArrayList<>(value);
-            fireTableDataChanged();
+            if (!items.equals(value)) {
+                items = new ArrayList<>(value);
+                fireTableDataChanged();
+            }
         }
         MenuItemData getItem(int row) { return items.get(row); }
         @Override
