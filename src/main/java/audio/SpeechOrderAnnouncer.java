@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 import use_case.ordering.mark_ready.OrderAnnouncer;
 
 /**
- * Says "Order 12 is ready for pickup" out loud, using the speech tool that comes
+ * Says "Order twelve is ready for pickup" out loud, using the speech tool that comes
  * with the computer: "say" on macOS, the built-in speech synthesizer on Windows,
  * and espeak on Linux. If speaking does not work it beeps instead.
  *
@@ -77,9 +77,47 @@ public final class SpeechOrderAnnouncer implements OrderAnnouncer {
         }
     }
 
+    private static final String[] SMALL = {"zero", "one", "two", "three", "four", "five", "six", "seven",
+        "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+        "seventeen", "eighteen", "nineteen"};
+    private static final String[] TENS = {"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+        "eighty", "ninety"};
+
     /** What is said for an order. */
     static String message(int orderNumber) {
-        return "Order " + orderNumber + " is ready for pickup";
+        return "Order " + inWords(orderNumber) + " is ready for pickup";
+    }
+
+    /**
+     * Writes the number in English words, e.g. 12 becomes "twelve". Some voices read
+     * "12" digit by digit ("one two"), so we never give them the digits.
+     */
+    static String inWords(int number) {
+        if (number < 0 || number >= 1_000_000) {
+            return Integer.toString(number);
+        }
+        if (number < 20) {
+            return SMALL[number];
+        }
+        if (number < 100) {
+            String words = TENS[number / 10];
+            if (number % 10 != 0) {
+                words += "-" + SMALL[number % 10];
+            }
+            return words;
+        }
+        if (number < 1000) {
+            String words = SMALL[number / 100] + " hundred";
+            if (number % 100 != 0) {
+                words += " " + inWords(number % 100);
+            }
+            return words;
+        }
+        String words = inWords(number / 1000) + " thousand";
+        if (number % 1000 != 0) {
+            words += " " + inWords(number % 1000);
+        }
+        return words;
     }
 
     /**
@@ -131,7 +169,7 @@ public final class SpeechOrderAnnouncer implements OrderAnnouncer {
         });
     }
 
-    /** Try it: run this class in IntelliJ and you should hear "Order 12 is ready for pickup". */
+    /** Try it: run this class in IntelliJ and you should hear "Order twelve is ready for pickup". */
     public static void main(String[] args) throws InterruptedException {
         new SpeechOrderAnnouncer().announce(12);
         // Wait for the background thread, since it does not keep the program running.

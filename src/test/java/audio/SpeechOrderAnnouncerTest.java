@@ -18,8 +18,21 @@ class SpeechOrderAnnouncerTest {
             return true;
         }).announce(12);
 
-        assertEquals(List.of(List.of("say", "Order 12 is ready for pickup")), commands);
+        assertEquals(List.of(List.of("say", "Order twelve is ready for pickup")), commands);
         assertEquals(0, beeps);
+    }
+
+    @Test
+    void saysTheNumberInWords() {
+        assertEquals("seven", SpeechOrderAnnouncer.inWords(7));
+        assertEquals("twelve", SpeechOrderAnnouncer.inWords(12));
+        assertEquals("forty", SpeechOrderAnnouncer.inWords(40));
+        assertEquals("forty-two", SpeechOrderAnnouncer.inWords(42));
+        assertEquals("one hundred", SpeechOrderAnnouncer.inWords(100));
+        assertEquals("one hundred five", SpeechOrderAnnouncer.inWords(105));
+        assertEquals("three hundred twenty-one", SpeechOrderAnnouncer.inWords(321));
+        assertEquals("two thousand twenty-six", SpeechOrderAnnouncer.inWords(2026));
+        assertEquals("1000000", SpeechOrderAnnouncer.inWords(1_000_000));
     }
 
     @Test
