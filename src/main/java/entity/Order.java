@@ -129,7 +129,24 @@ public final class Order {
         requireEditable();
         final List<OrderItem> updated = new ArrayList<>(items);
         mergeInto(updated, item);
-        replaceItems(updated);
+        setItems(updated);
+    }
+
+    /**
+     * Replaces every line at once, e.g. after the owner edits the whole order.
+     * Lines for the same menu item with the same note are merged.
+     */
+    public void replaceItems(List<OrderItem> newItems) {
+        Objects.requireNonNull(newItems, "Order items are required.");
+        requireEditable();
+        if (newItems.isEmpty() || newItems.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("An order needs at least one item. Cancel the order instead.");
+        }
+        final List<OrderItem> merged = new ArrayList<>();
+        for (OrderItem item : newItems) {
+            mergeInto(merged, item);
+        }
+        setItems(merged);
     }
 
     /** Removes the line at {@code lineIndex}. The last line can't be removed; cancel instead. */
@@ -207,7 +224,7 @@ public final class Order {
         lines.add(item);
     }
 
-    private void replaceItems(List<OrderItem> updated) {
+    private void setItems(List<OrderItem> updated) {
         items.clear();
         items.addAll(updated);
     }
