@@ -4,14 +4,21 @@ import data_access.analysis.rank_item.RankItemDataAccessObject;
 import interface_adapter.analysis.rank_item.RankItemController;
 import interface_adapter.analysis.rank_item.RankItemPresenter;
 import interface_adapter.analysis.rank_item.RankItemViewModel;
+import interface_adapter.analysis.weekly_earnings.WeeklyEarningsController;
+import interface_adapter.analysis.weekly_earnings.WeeklyEarningsPresenter;
+import interface_adapter.analysis.weekly_earnings.WeeklyEarningsViewModel;
+import java.time.Clock;
 import java.util.Objects;
 import javax.swing.JTabbedPane;
 import use_case.analysis.rank_item.RankItemInteractor;
+import use_case.analysis.weekly_earnings.WeeklyEarningsInteractor;
 import view.analysis.rank_item.AnalyticsView;
+import view.analysis.weekly_earnings.WeeklyEarningsView;
 
 /**
  * Wires analytics and order-priority recommendations (Heng). Adds the
- * "Analysis" tab. Gets the order board from {@link OrderingModule}.
+ * "Analysis" tab, which holds one sub-tab per analysis use case. Gets the
+ * order board from {@link OrderingModule}.
  */
 public final class AnalysisModule implements AppModule {
     private final AppContext context;
@@ -24,18 +31,47 @@ public final class AnalysisModule implements AppModule {
 
     @Override
     public void addTabs(JTabbedPane tabs) {
-        final RankItemViewModel viewModel = new RankItemViewModel();
-        final RankItemPresenter presenter = new RankItemPresenter(viewModel);
-        final RankItemInteractor interactor = new RankItemInteractor(new RankItemDataAccessObject(context.getSalesDataAccess()), presenter);
-        final RankItemController controller = new RankItemController(interactor, context.getSession());
-        final AnalyticsView analytics = new AnalyticsView(viewModel, controller);
-        tabs.addTab("Analysis", analytics);
-        // Rank as soon as the user opens the Analysis tab, with whatever the dropdowns
-        // show (Units sold by default), so the table is never empty on arrival.
-        tabs.addChangeListener(event -> {
-            if (tabs.getSelectedComponent() == analytics) {
+        final AnalyticsView analytics = buildRankItems();
+        final WeeklyEarningsView weekly = buildWeeklyEarnings();
+
+        final JTabbedPane analysisTabs = new JTabbedPane();
+        analysisTabs.addTab("Rank items", analytics);
+        analysisTabs.addTab("Weekly earnings", weekly);
+        tabs.addTab("Analysis", analysisTabs);
+
+        // Load whichever sub-tab is showing as soon as the user opens the Analysis tab,
+        // or switches sub-tab, so a screen is never empty on arrival.
+        final Runnable refreshShown = () -> {
+            if (analysisTabs.getSelectedComponent() == analytics) {
                 analytics.refresh();
             }
+            else {
+                weekly.refresh();
+            }
+        };
+        tabs.addChangeListener(event -> {
+            if (tabs.getSelectedComponent() == analysisTabs) {
+                refreshShown.run();
+            }
         });
+        analysisTabs.addChangeListener(event -> refreshShown.run());
+    }
+
+    private AnalyticsView buildRankItems() {
+        final RankItemViewModel viewModel = new RankItemViewModel();
+        final RankItemPresenter presenter = new RankItemPresenter(viewModel);
+        final RankItemInteractor interactor = new RankItemInteractor(
+                new RankItemDataAccessObject(context.getSalesDataAccess()), presenter);
+        final RankItemController controller = new RankItemController(interactor, context.getSession());
+        return new AnalyticsView(viewModel, controller);
+    }
+
+    private WeeklyEarningsView buildWeeklyEarnings() {
+        final WeeklyEarningsViewModel viewModel = new WeeklyEarningsViewModel();
+        final WeeklyEarningsPresenter presenter = new WeeklyEarningsPresenter(viewModel);
+        final WeeklyEarningsInteractor interactor = new WeeklyEarningsInteractor(
+                context.getSalesDataAccess(), presenter, Clock.systemDefaultZone());
+        final WeeklyEarningsController controller = new WeeklyEarningsController(interactor, context.getSession());
+        return new WeeklyEarningsView(viewModel, controller);
     }
 }

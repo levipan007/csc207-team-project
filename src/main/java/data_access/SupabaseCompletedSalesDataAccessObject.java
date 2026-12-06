@@ -5,6 +5,8 @@ import entity.SaleLine;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import use_case.shared.DataAccessException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -14,6 +16,9 @@ import java.util.TreeMap;
 
 /** Reads the Supabase {@code completed_sales} table, with each sale's {@code sale_lines}. */
 public final class SupabaseCompletedSalesDataAccessObject implements CompletedSalesDataAccess {
+    /** Rows asked for per request. Supabase may send fewer; paging continues until an empty page. */
+    private static final int PAGE_SIZE = 1000;
+
     private final SupabaseClient client;
 
     public SupabaseCompletedSalesDataAccessObject(SupabaseClient client) {
@@ -35,6 +40,37 @@ public final class SupabaseCompletedSalesDataAccessObject implements CompletedSa
             throw new DataAccessException("Supabase returned a malformed completed sale.", exception);
         }
         return result;
+    }
+
+    /**
+     * Asks Supabase only for sales in [start, end), and keeps asking for the next page until
+     * one comes back empty. Supabase caps how many rows one reply holds, so a single request
+     * could silently miss the newest sales.
+     */
+    @Override
+    public List<CompletedSale> getSalesData(String truckId, Instant start, Instant end) {
+        final String query = "truck_id=" + SupabaseClient.eq(truckId)
+                + "&completed_at=gte." + encode(start) + "&completed_at=lt." + encode(end)
+                + "&select=*,sale_lines(*)&order=completed_at.asc,id.asc&limit=" + PAGE_SIZE;
+        final List<CompletedSale> result = new ArrayList<>();
+        while (true) {
+            final JSONArray rows = client.select("completed_sales", query + "&offset=" + result.size());
+            if (rows.length() == 0) {
+                return result;
+            }
+            try {
+                for (int index = 0; index < rows.length(); index++) {
+                    result.add(fromRow(rows.getJSONObject(index)));
+                }
+            }
+            catch (RuntimeException exception) {
+                throw new DataAccessException("Supabase returned a malformed completed sale.", exception);
+            }
+        }
+    }
+
+    private static String encode(Instant instant) {
+        return URLEncoder.encode(instant.toString(), StandardCharsets.UTF_8);
     }
 
     private static CompletedSale fromRow(JSONObject row) {
