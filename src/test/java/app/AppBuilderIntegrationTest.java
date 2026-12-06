@@ -96,6 +96,38 @@ class AppBuilderIntegrationTest {
     }
 
     @Test
+    void invalidPrepTimeKeepsTheEditOpenAndProtectsSavedDetails() throws Exception {
+        JsonMenuDataAccessObject storage = new JsonMenuDataAccessObject(directory);
+        storage.createIfAbsent(new MenuItem("taco", "truck-1", "Chicken Taco", "", 500, "", true, false,
+                "Tacos", 5));
+
+        SwingUtilities.invokeAndWait(() -> {
+            JTabbedPane app = new AppBuilder(directory, "truck-1").buildPanel();
+            find(app, "menu.table", JTable.class).setRowSelectionInterval(0, 0);
+            find(app, "menu.edit", JButton.class).doClick();
+            JTextField category = find(app, "menu.category", JTextField.class);
+            JTextField prepTime = find(app, "menu.prepTime", JTextField.class);
+            category.setText("Specials");
+            prepTime.setText("-1");
+            find(app, "menu.save", JButton.class).doClick();
+
+            assertEquals("Prep time must be 0 minutes or more.", find(app, "menu.message", JTextArea.class).getText());
+            assertEquals("Specials", category.getText());
+            assertEquals("-1", prepTime.getText());
+            MenuItem stored = storage.get("taco");
+            assertEquals("Tacos", stored.getCategory());
+            assertEquals(5, stored.getPrepTimeMinutes());
+
+            prepTime.setText("7");
+            find(app, "menu.save", JButton.class).doClick();
+        });
+
+        MenuItem reloaded = new JsonMenuDataAccessObject(directory).get("taco");
+        assertEquals("Specials", reloaded.getCategory());
+        assertEquals(7, reloaded.getPrepTimeMinutes());
+    }
+
+    @Test
     void screenActionsPersistReloadAndLeaveHistoricalRevenueUnchanged() throws Exception {
         Files.copy(Paths.get("docs", "fixtures", "completed-sales.example.json"),
                 directory.resolve("completed-sales.json"));

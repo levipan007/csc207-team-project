@@ -42,6 +42,29 @@ class EditMenuItemInteractorTest {
         assertEquals(899, original.getPriceCents());
     }
 
+    @Test void editingTheOriginalFieldsKeepsAnExistingCategoryAndPrepTime() {
+        data.items.put("item-1", original.withDetails("Burger", "", 899, "", "Mains", 8));
+
+        interactor.execute(input("truck-1", "item-1", "10.50"));
+
+        presenter.assertSuccess();
+        MenuItem saved = data.items.get("item-1");
+        assertEquals("Mains", saved.getCategory());
+        assertEquals(8, saved.getPrepTimeMinutes());
+        assertEquals(1050, saved.getPriceCents());
+    }
+
+    @Test void categoryAndPrepTimeCanBeChangedThenCleared() {
+        interactor.execute(new EditMenuItemInputData("truck-1", "item-1", "Soup", "", "10", "", "Specials", "7"));
+        presenter.assertSuccess();
+        assertEquals("Specials", data.items.get("item-1").getCategory());
+        assertEquals(7, data.items.get("item-1").getPrepTimeMinutes());
+
+        interactor.execute(new EditMenuItemInputData("truck-1", "item-1", "Soup", "", "10", "", "", ""));
+        assertEquals(MenuItem.DEFAULT_CATEGORY, data.items.get("item-1").getCategory());
+        assertEquals(0, data.items.get("item-1").getPrepTimeMinutes());
+    }
+
     @Test void saveFailureLeavesStoredItemUnchanged() {
         data.failSave = true;
         interactor.execute(input("truck-1", "item-1", "10.50"));

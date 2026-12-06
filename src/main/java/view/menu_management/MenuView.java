@@ -309,8 +309,8 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
             addController.execute(name.getText(), description.getText(), price.getText(), imageReference.getText(),
                     category.getText(), prepTime.getText());
         } else {
-            editController.execute(editingId, name.getText(), description.getText(),
-                    price.getText(), imageReference.getText());
+            editController.execute(editingId, name.getText(), description.getText(), price.getText(),
+                    imageReference.getText(), category.getText(), prepTime.getText());
         }
     }
 
@@ -325,8 +325,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
             price.setText(MoneyFormatter.input(item.getPriceCents()));
             category.setText(item.getCategory());
             prepTime.setText(Integer.toString(item.getPrepTimeMinutes()));
-            category.setEditable(false);
-            prepTime.setEditable(false);
             imageReference.setText(item.getImageReference());
             updateImagePreview();
             name.requestFocusInWindow();
@@ -364,8 +362,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         price.setText("");
         category.setText("");
         prepTime.setText("");
-        category.setEditable(true);
-        prepTime.setEditable(true);
         imageReference.setText("");
         updateImagePreview();
         name.requestFocusInWindow();

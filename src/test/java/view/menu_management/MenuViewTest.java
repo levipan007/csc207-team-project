@@ -86,14 +86,22 @@ class MenuViewTest {
     void editAvailabilityAndArchiveUseTheSelectedStableId() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             Harness h = new Harness(true);
-            h.list(item());
+            h.list(item().withDetails("Burger", "With lettuce", 950, "", "Burgers", 8));
             h.table().setRowSelectionInterval(0, 0);
             button(h.view, "menu.edit").doClick();
             assertEquals("9.50", text(h.view, "menu.price").getText());
+            assertEquals("Burgers", text(h.view, "menu.category").getText());
+            assertEquals("8", text(h.view, "menu.prepTime").getText());
+            assertTrue(text(h.view, "menu.category").isEditable());
+            assertTrue(text(h.view, "menu.prepTime").isEditable());
             text(h.view, "menu.name").setText("Updated burger");
+            text(h.view, "menu.category").setText("Specials");
+            text(h.view, "menu.prepTime").setText("10");
             button(h.view, "menu.save").doClick();
             assertEquals("item-1", h.edit.get().getItemId());
             assertEquals("Updated burger", h.edit.get().getName());
+            assertEquals("Specials", h.edit.get().getCategory());
+            assertEquals("10", h.edit.get().getPrepTime());
             MenuItem updated = item().withDetails("Updated burger", "", 1200, "");
             new EditMenuItemPresenter(h.model).prepareSuccessView(
                     new EditMenuItemOutputData(new MenuItemData(updated)));
