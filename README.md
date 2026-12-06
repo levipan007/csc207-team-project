@@ -30,6 +30,7 @@ screens and recommendations are still in progress.
 - Run the Swing screens independently of the team's upcoming login/order integration.
 - Define `Owner` (password stored as a hash) and `Truck` entities for accounts and truck profiles.
 - Define `Order`, whose lifecycle uses the State pattern, with tests for every valid and invalid transition.
+- Rank menu items by units sold, revenue, least sold or trending over a chosen period, in the Analysis tab.
 
 ## Run
 
@@ -141,18 +142,31 @@ User story: As a truck owner, I want the app to suggest which order to cook next
 and to show my best-selling items, busiest hours and weekly earnings, so that
 customers don't wait too long and I can plan stock and staffing.
 
-Planned use cases:
+Use cases (lead: Heng):
 
-| Use case | What happens | When it fails |
-| --- | --- | --- |
-| Tentative priority | Open orders are ranked by which to cook next, each with a short reason. | No open orders shows an empty list. |
-| Rank items | Menu items are ranked by units sold or revenue over a date range. | No sales shows an empty list; invalid dates show an error. |
-| Sales insights | Orders and revenue per hour, and average order value per day. | No sales shows zeros. |
-| Weekly earnings | Revenue per day for a chosen week, the total, and the change from last week. | No previous week shows "no prior data". |
+| Use case | Status | What happens | When it fails |
+| --- | --- | --- | --- |
+| Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | No sales in the period shows "No sales to rank in this period."; trending with no sales in the period before shows "There is no previous data to compare to."; sales that can't be loaded show an error. |
+| Tentative priority | Planned | Open orders are ranked by which to cook next, each with a short reason. | No open orders shows an empty list. |
+| Sales insights | Planned | Orders and revenue per hour, and average order value per day. | No sales shows zeros. |
+| Weekly earnings | Planned | Revenue per day for a chosen week, the total, and the change from last week. | No previous week shows "no prior data". |
 
-Analytics read completed sales only, so cancelled or unfinished orders never
-count. Progress so far: a `RankItem` use-case outline and a placeholder Analysis
-tab.
+Rank items can sort four ways:
+
+- **Units sold:** most units first.
+- **Revenue:** most money earned first.
+- **Least sold:** fewest units first, to spot items worth dropping or promoting.
+- **Trending:** biggest rise in units compared with the period of the same length
+  just before, so new favourites rise to the top and fading items sink.
+
+Ties are broken by the other number (revenue or units), then by item, so the order
+never changes between refreshes. An item that sold last period but not this one
+still appears, with 0 units, so trending can show it dropping.
+
+Analytics read the logged-in truck's completed sales only, so cancelled or
+unfinished orders never count. Each sort is its own class behind one interface
+(the Strategy pattern), so a new ranking can be added without changing the use
+case.
 
 ## Clean Architecture
 
