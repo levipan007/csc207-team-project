@@ -16,6 +16,12 @@ public final class EditMenuItemController {
     }
 
     public void execute(String itemId, String name, String description, String price, String imageReference) {
-        inputBoundary.execute(new EditMenuItemInputData(session.getTruckId(), itemId, name, description, price, imageReference));
+        execute(itemId, name, description, price, imageReference, null, null);
+    }
+
+    public void execute(String itemId, String name, String description, String price, String imageReference,
+                        String category, String prepTime) {
+        inputBoundary.execute(new EditMenuItemInputData(session.getTruckId(), itemId, name, description, price,
+                imageReference, category, prepTime));
     }
 }
