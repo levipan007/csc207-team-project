@@ -1,6 +1,5 @@
 package data_access;
 
-import data_access.analysis.weekly_earnings.WeeklyEarningsDataAccessObject;
 import entity.CompletedSale;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsPresenter;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsState;
@@ -36,8 +35,7 @@ class WeeklyEarningsSupabasePagingTest {
                 .reply(200, "[]");
         final WeeklyEarningsViewModel model = new WeeklyEarningsViewModel();
         final WeeklyEarningsInteractor interactor = new WeeklyEarningsInteractor(
-                new WeeklyEarningsDataAccessObject(
-                        new SupabaseCompletedSalesDataAccessObject(FakeTransport.client(transport))),
+                new SupabaseCompletedSalesDataAccessObject(FakeTransport.client(transport)),
                 new WeeklyEarningsPresenter(model), CLOCK);
 
         interactor.execute(new WeeklyEarningsInputData("truck-1", 0));
@@ -58,7 +56,7 @@ class WeeklyEarningsSupabasePagingTest {
         final SupabaseCompletedSalesDataAccessObject dao =
                 new SupabaseCompletedSalesDataAccessObject(FakeTransport.client(transport));
 
-        final List<CompletedSale> sales = dao.findCompletedSales("truck-1",
+        final List<CompletedSale> sales = dao.getSalesData("truck-1",
                 Instant.parse("2026-11-30T00:00:00Z"), Instant.parse("2026-12-07T00:00:00Z"));
 
         assertEquals(2, sales.size());
@@ -80,7 +78,7 @@ class WeeklyEarningsSupabasePagingTest {
                 new SupabaseCompletedSalesDataAccessObject(FakeTransport.client(transport));
 
         assertThrows(DataAccessException.class,
-                () -> dao.findCompletedSales("truck-1",
+                () -> dao.getSalesData("truck-1",
                         Instant.parse("2026-11-30T00:00:00Z"), Instant.parse("2026-12-07T00:00:00Z")));
     }
 

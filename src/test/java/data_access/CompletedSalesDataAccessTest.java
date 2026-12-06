@@ -1,6 +1,5 @@
-package data_access.analysis.weekly_earnings;
+package data_access;
 
-import data_access.CompletedSalesDataAccess;
 import entity.CompletedSale;
 import entity.SaleLine;
 import java.time.Instant;
@@ -11,8 +10,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Tests that the DAO returns exactly the sales from start (inclusive) to end (exclusive). */
-class WeeklyEarningsDataAccessObjectTest {
+/**
+ * Tests the default weekly earnings range on the shared sales store (what JSON storage uses):
+ * exactly the sales from start (inclusive) to end (exclusive).
+ */
+class CompletedSalesDataAccessTest {
     private static final Instant START = Instant.parse("2026-11-30T05:00:00Z");
     private static final Instant END = Instant.parse("2026-12-07T05:00:00Z");
 
@@ -25,9 +27,9 @@ class WeeklyEarningsDataAccessObjectTest {
                 saleAt("just-before-end", END.minusNanos(1)),
                 saleAt("at-end", END),
                 saleAt("after-end", END.plusSeconds(3600)));
-        WeeklyEarningsDataAccessObject dao = new WeeklyEarningsDataAccessObject(truckId -> stored);
+        CompletedSalesDataAccess store = truckId -> stored;
 
-        List<CompletedSale> result = dao.getSalesData("truck-1", START, END);
+        List<CompletedSale> result = store.getSalesData("truck-1", START, END);
 
         // Start counts, end doesn't, so this week and last week never share a sale.
         assertEquals(List.of("at-start", "middle", "just-before-end"), ids(result));
@@ -41,7 +43,7 @@ class WeeklyEarningsDataAccessObjectTest {
             return Collections.emptyList();
         };
 
-        List<CompletedSale> result = new WeeklyEarningsDataAccessObject(store).getSalesData("truck-7", START, END);
+        List<CompletedSale> result = store.getSalesData("truck-7", START, END);
 
         assertEquals(List.of("truck-7"), askedFor);
         assertTrue(result.isEmpty());

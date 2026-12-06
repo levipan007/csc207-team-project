@@ -48,7 +48,7 @@ public final class SupabaseCompletedSalesDataAccessObject implements CompletedSa
      * could silently miss the newest sales.
      */
     @Override
-    public List<CompletedSale> findCompletedSales(String truckId, Instant start, Instant end) {
+    public List<CompletedSale> getSalesData(String truckId, Instant start, Instant end) {
         final String query = "truck_id=" + SupabaseClient.eq(truckId)
                 + "&completed_at=gte." + encode(start) + "&completed_at=lt." + encode(end)
                 + "&select=*,sale_lines(*)&order=completed_at.asc,id.asc&limit=" + PAGE_SIZE;

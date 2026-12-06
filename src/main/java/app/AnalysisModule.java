@@ -1,7 +1,6 @@
 package app;
 
 import data_access.analysis.rank_item.RankItemDataAccessObject;
-import data_access.analysis.weekly_earnings.WeeklyEarningsDataAccessObject;
 import interface_adapter.analysis.rank_item.RankItemController;
 import interface_adapter.analysis.rank_item.RankItemPresenter;
 import interface_adapter.analysis.rank_item.RankItemViewModel;
@@ -71,7 +70,7 @@ public final class AnalysisModule implements AppModule {
         final WeeklyEarningsViewModel viewModel = new WeeklyEarningsViewModel();
         final WeeklyEarningsPresenter presenter = new WeeklyEarningsPresenter(viewModel);
         final WeeklyEarningsInteractor interactor = new WeeklyEarningsInteractor(
-                new WeeklyEarningsDataAccessObject(context.getSalesDataAccess()), presenter, Clock.systemDefaultZone());
+                context.getSalesDataAccess(), presenter, Clock.systemDefaultZone());
         final WeeklyEarningsController controller = new WeeklyEarningsController(interactor, context.getSession());
         return new WeeklyEarningsView(viewModel, controller);
     }
