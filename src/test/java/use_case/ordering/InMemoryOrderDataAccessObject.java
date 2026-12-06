@@ -3,6 +3,7 @@ package use_case.ordering;
 import entity.Order;
 import entity.OrderItem;
 import entity.OrderStatus;
+import use_case.ordering.place_order.PlaceOrderDataAccessInterface;
 import use_case.shared.DataAccessException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,11 +17,12 @@ import java.util.Optional;
  * storage does, so a test only sees changes that were saved. Set
  * {@link #failNextSave} to simulate a storage failure.
  */
-public final class InMemoryOrderDataAccessObject {
+public final class InMemoryOrderDataAccessObject implements PlaceOrderDataAccessInterface {
     private final Map<String, Order> orders = new LinkedHashMap<>();
     private boolean failNextSave;
     private int saveCount;
 
+    @Override
     public int nextOrderNumber(String truckId) {
         int highest = 0;
         for (Order order : orders.values()) {
@@ -31,6 +33,7 @@ public final class InMemoryOrderDataAccessObject {
         return highest + 1;
     }
 
+    @Override
     public void save(Order order) {
         if (failNextSave) {
             failNextSave = false;

@@ -20,7 +20,7 @@ import java.util.Optional;
  * Stores every truck's orders in orders.json, re-reading on every operation like
  * the menu storage. Order numbers count up per truck and never reset.
  */
-public final class JsonOrderDataAccessObject {
+public final class JsonOrderDataAccessObject implements OrderDataAccess {
     private final Path path;
     private final Object lock;
 
@@ -30,6 +30,7 @@ public final class JsonOrderDataAccessObject {
     }
 
     /** The number the truck's next order gets: one more than its highest so far, starting at 1. */
+    @Override
     public int nextOrderNumber(String truckId) {
         synchronized (lock) {
             int highest = 0;
@@ -43,6 +44,7 @@ public final class JsonOrderDataAccessObject {
     }
 
     /** Adds the order, or replaces the saved order with the same ID. */
+    @Override
     public void save(Order order) {
         Objects.requireNonNull(order, "An order is required.");
         synchronized (lock) {
