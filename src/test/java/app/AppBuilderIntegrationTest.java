@@ -280,7 +280,7 @@ class AppBuilderIntegrationTest {
     void everyAreaAddsItsTabsInOrder() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             final JTabbedPane app = new AppBuilder(directory, "truck-1").buildPanel();
-            final String[] expected = {"Menu", "Sales summary", "New order", "Analysis", "Settings"};
+            final String[] expected = {"Menu", "Sales summary", "New order", "Cooking", "Analysis", "Settings"};
             assertEquals(expected.length, app.getTabCount());
             for (int index = 0; index < expected.length; index++) {
                 assertEquals(expected[index], app.getTitleAt(index));
