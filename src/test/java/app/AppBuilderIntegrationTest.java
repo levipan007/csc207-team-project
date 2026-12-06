@@ -238,18 +238,11 @@ class AppBuilderIntegrationTest {
     }
 
     private static <T extends Component> T find(Container root, String name, Class<T> type) {
-        for (Component component : root.getComponents()) {
-            if (name.equals(component.getName())) {
-                return type.cast(component);
-            }
-            if (component instanceof Container) {
-                final T result = findOrNull((Container) component, name, type);
-                if (result != null) {
-                    return result;
-                }
-            }
+        final T result = findOrNull(root, name, type);
+        if (result == null) {
+            throw new AssertionError("Missing UI component: " + name);
         }
-        throw new AssertionError("Missing UI component: " + name);
+        return result;
     }
 
     private static <T extends Component> T findOrNull(Container root, String name, Class<T> type) {
