@@ -86,6 +86,7 @@ public final class MenuTestSupport {
             EditMenuItemOutputBoundary, ArchiveMenuItemOutputBoundary,
             ChangeAvailabilityOutputBoundary, ViewMenuOutputBoundary {
         public int successes;
+        public boolean addMatchesForm;
         public int failures;
         public String error;
         public MenuItemData item;
@@ -93,7 +94,8 @@ public final class MenuTestSupport {
 
         @Override public void prepareSuccessView(AddMenuItemOutputData output) {
             successes++;
-        item = output.getItem();
+            addMatchesForm = output.matchesForm();
+            item = output.getItem();
         }
         @Override public void prepareSuccessView(EditMenuItemOutputData output) {
             successes++;

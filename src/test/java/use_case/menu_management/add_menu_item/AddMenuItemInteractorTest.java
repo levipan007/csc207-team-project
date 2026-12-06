@@ -36,6 +36,8 @@ class AddMenuItemInteractorTest {
         assertEquals(1, data.saveCalls);
         assertEquals(1, data.items.size());
         assertEquals(899, data.items.get("new-id").getPriceCents());
+        assertEquals("Other", data.items.get("new-id").getCategory());
+        assertEquals(0, data.items.get("new-id").getPrepTimeMinutes());
         assertEquals("new-id", presenter.item.getId());
         assertEquals("truck-1", presenter.item.getTruckId());
         assertEquals("Burger", presenter.item.getName());
@@ -99,6 +101,34 @@ class AddMenuItemInteractorTest {
 
         assertEquals(1, data.items.size());
         assertEquals(950, presenter.item.getPriceCents());
+    }
+
+    @Test void retryComparesTheSavedCategoryAndPrepTimeWithoutOverwritingThem() {
+        AddMenuItemInputData original = taco(" Tacos ", " 5 ");
+        interactor.execute(original);
+        assertTrue(presenter.addMatchesForm);
+        assertEquals("Tacos", data.items.get("taco").getCategory());
+        assertEquals(5, data.items.get("taco").getPrepTimeMinutes());
+
+        interactor.execute(taco("Bowls", "5"));
+        assertFalse(presenter.addMatchesForm);
+        interactor.execute(taco("Tacos", "7"));
+        assertFalse(presenter.addMatchesForm);
+        interactor.execute(taco("Tacos", "5"));
+        assertTrue(presenter.addMatchesForm);
+        assertEquals(1, data.saveCalls);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "2.5", "five", "2147483648"})
+    void rejectsInvalidPrepTimeBeforeSaving(String prepTime) {
+        interactor.execute(taco("Tacos", prepTime));
+        presenter.assertFailure();
+        assertEquals(0, data.saveCalls);
+    }
+
+    private static AddMenuItemInputData taco(String category, String prepTime) {
+        return new AddMenuItemInputData("truck-1", "taco", "Chicken Taco", "", "5.00", "", category, prepTime);
     }
 
     @Test void duplicateNamesAreAllowedWhenIdsDiffer() {

@@ -26,8 +26,10 @@ public final class AddMenuItemInteractor implements AddMenuItemInputBoundary {
         final MenuItem item;
         try {
             long cents = MenuValidation.parsePriceCents(inputData.getPrice());
+            int prepTime = MenuValidation.parsePrepTimeMinutes(inputData.getPrepTime());
             item = new MenuItem(inputData.getItemId(), inputData.getTruckId(), inputData.getName(),
-                    inputData.getDescription(), cents, inputData.getImageReference(), true, false);
+                    inputData.getDescription(), cents, inputData.getImageReference(), true, false,
+                    inputData.getCategory(), prepTime);
         }
         catch (IllegalArgumentException exception) {
             presenter.prepareFailView(exception.getMessage());
@@ -44,7 +46,9 @@ public final class AddMenuItemInteractor implements AddMenuItemInputBoundary {
         final boolean matchesForm = saved.getName().equals(item.getName())
                 && saved.getPriceCents() == item.getPriceCents()
                 && saved.getDescription().equals(item.getDescription())
-                && saved.getImageReference().equals(item.getImageReference());
+                && saved.getImageReference().equals(item.getImageReference())
+                && saved.getCategory().equals(item.getCategory())
+                && saved.getPrepTimeMinutes() == item.getPrepTimeMinutes();
         presenter.prepareSuccessView(new AddMenuItemOutputData(new MenuItemData(saved), matchesForm));
     }
 }

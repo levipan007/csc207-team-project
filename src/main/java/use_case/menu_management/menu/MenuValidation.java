@@ -13,6 +13,24 @@ public final class MenuValidation {
         return value.trim();
     }
 
+    /** A blank field means no prep time has been recorded. */
+    public static int parsePrepTimeMinutes(String value) {
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        final int minutes;
+        try {
+            minutes = Integer.parseInt(value.trim());
+        }
+        catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Enter prep time as a whole number of minutes.", exception);
+        }
+        if (minutes < 0) {
+            throw new IllegalArgumentException("Prep time must be 0 minutes or more.");
+        }
+        return minutes;
+    }
+
     /** Parses a positive dollar amount without rounding or overflowing integer cents. */
     public static long parsePriceCents(String price) {
         String text = requireText(price, "Price");
