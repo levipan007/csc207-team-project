@@ -3,6 +3,7 @@ package app;
 import data_access.JsonMenuDataAccessObject;
 import data_access.MenuDataAccess;
 import entity.MenuItem;
+import interface_adapter.session.CurrentSession;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -157,6 +159,29 @@ class AppBuilderIntegrationTest {
                 "The retry and the separate new form must also have the correct persisted result.");
         assertNotEquals(reopened.get(0).getId(), reopened.get(1).getId());
         assertTrue(reopened.stream().allMatch(item -> "Classic burger".equals(item.getName())));
+    }
+
+    @Test
+    void salesAreReadOncePerVisitToTheSummaryTab() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            CurrentSession session = new CurrentSession();
+            session.logIn("owner-1", "truck-1");
+            AtomicInteger reads = new AtomicInteger();
+            AppContext context = new AppContext(directory, session, new JsonMenuDataAccessObject(directory), truck -> {
+                reads.incrementAndGet();
+                return Collections.emptyList();
+            });
+            JTabbedPane tabs = new JTabbedPane();
+            new MenuModule(context, ignored -> true).addTabs(tabs);
+            assertEquals(0, reads.get(), "Opening the menu should only load menu data.");
+
+            tabs.setSelectedIndex(tabs.indexOfTab("Sales summary"));
+            assertEquals(1, reads.get());
+            tabs.setSelectedIndex(tabs.indexOfTab("Menu"));
+            assertEquals(1, reads.get());
+            tabs.setSelectedIndex(tabs.indexOfTab("Sales summary"));
+            assertEquals(2, reads.get(), "Returning to the summary should pick up new sales.");
+        });
     }
 
     @Test

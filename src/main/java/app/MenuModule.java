@@ -73,6 +73,5 @@ public final class MenuModule implements AppModule {
             }
         });
         menu.refresh();
-        sales.loadCurrentMonth();
     }
 }
