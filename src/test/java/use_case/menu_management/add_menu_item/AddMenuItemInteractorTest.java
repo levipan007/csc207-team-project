@@ -1,8 +1,10 @@
 package use_case.menu_management.add_menu_item;
 
+import entity.MenuItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import use_case.menu_management.menu.MenuTestSupport.FakeDataAccess;
@@ -46,6 +48,18 @@ class AddMenuItemInteractorTest {
         assertEquals("burger.png", presenter.item.getImageReference());
         assertTrue(presenter.item.isAvailable());
         assertFalse(presenter.item.isArchived());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Tacos, '', Tacos, 0", "'', 5, Other, 5"})
+    void defaultsOnlyTheDetailLeftBlank(String category, String prepTime,
+                                        String expectedCategory, int expectedMinutes) {
+        interactor.execute(taco(category, prepTime));
+
+        presenter.assertSuccess();
+        MenuItem saved = data.items.get("taco");
+        assertEquals(expectedCategory, saved.getCategory());
+        assertEquals(expectedMinutes, saved.getPrepTimeMinutes());
     }
 
     @ParameterizedTest @NullAndEmptySource
