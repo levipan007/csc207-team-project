@@ -75,13 +75,44 @@ class ViewSalesSummaryInteractorTest {
     }
 
     @Test
-    void equalQuantityAndRevenueHaveStableItemIdOrder() {
+    void itemsRankByUnitsThenRevenueThenItemId() {
         final RecordingPresenter presenter = new RecordingPresenter();
         new ViewSalesSummaryInteractor(truck -> Collections.singletonList(
                 sale("sale", "truck-a", "2026-11-20T12:00:00Z",
-                        line("z", "Z", 500, 1), line("a", "A", 500, 1))), presenter)
+                        line("z", "Z", 50, 2), line("high-revenue", "High revenue", 100, 2),
+                        line("most-units", "Most units", 10, 3), line("a", "A", 50, 2))), presenter)
                 .execute(input(DAY, DAY));
-        assertEquals("a", presenter.result.getTopItems().get(0).getItemId());
+        assertEquals(1, presenter.successCalls);
+        assertEquals(0, presenter.failureCalls);
+        final List<TopItemData> topItems = presenter.result.getTopItems();
+        assertEquals(4, topItems.size());
+        assertEquals("most-units", topItems.get(0).getItemId());
+        assertEquals("high-revenue", topItems.get(1).getItemId());
+        assertEquals("a", topItems.get(2).getItemId());
+        assertEquals("z", topItems.get(3).getItemId());
+    }
+
+    @Test
+    void latestPurchaseNameUsesSaleIdToBreakTimeTiesRegardlessOfStorageOrder() {
+        final CompletedSale older = sale("zzz", "truck-a", "2026-11-20T12:00:00Z",
+                line("burger", "Old burger", 100, 1));
+        final CompletedSale firstTie = sale("a", "truck-a", "2026-11-20T13:00:00Z",
+                line("burger", "First tied name", 150, 1));
+        final CompletedSale lastTie = sale("z", "truck-a", "2026-11-20T13:00:00Z",
+                line("burger", "Last tied name", 200, 1));
+        final List<List<CompletedSale>> storageOrders = Arrays.asList(
+                Arrays.asList(lastTie, older, firstTie), Arrays.asList(firstTie, lastTie, older));
+        for (List<CompletedSale> sales : storageOrders) {
+            final RecordingPresenter presenter = new RecordingPresenter();
+            new ViewSalesSummaryInteractor(truck -> sales, presenter).execute(input(DAY, DAY));
+            assertEquals(1, presenter.successCalls);
+            assertEquals(0, presenter.failureCalls);
+            assertEquals(1, presenter.result.getTopItems().size());
+            final TopItemData item = presenter.result.getTopItems().get(0);
+            assertEquals("Last tied name", item.getName());
+            assertEquals(3, item.getQuantity());
+            assertEquals(450, item.getRevenueCents());
+        }
     }
 
     @Test
