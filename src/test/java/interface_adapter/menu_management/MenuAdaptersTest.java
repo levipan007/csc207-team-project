@@ -85,12 +85,14 @@ class MenuAdaptersTest {
         CurrentSession session = new CurrentSession();
         session.logIn("owner-A", "truck-A");
         new AddMenuItemController(received::set, session)
-                .execute("Burger", "Lettuce", "9.50", "photo.png");
+                .execute("Burger", "Lettuce", "9.50", "photo.png", "Burgers", "8");
         assertEquals("truck-A", received.get().getTruckId());
         assertEquals("Burger", received.get().getName());
         assertEquals("Lettuce", received.get().getDescription());
         assertEquals("9.50", received.get().getPrice());
         assertEquals("photo.png", received.get().getImageReference());
+        assertEquals("Burgers", received.get().getCategory());
+        assertEquals("8", received.get().getPrepTime());
     }
 
     @Test

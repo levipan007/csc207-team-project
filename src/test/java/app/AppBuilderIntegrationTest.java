@@ -36,6 +36,66 @@ class AppBuilderIntegrationTest {
     Path directory;
 
     @Test
+    void addedItemKeepsItsCategoryAndPrepTimeAfterReopening() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            JTabbedPane app = new AppBuilder(directory, "truck-1").buildPanel();
+            find(app, "menu.name", JTextField.class).setText("Chicken Taco");
+            find(app, "menu.price", JTextField.class).setText("5.00");
+            find(app, "menu.category", JTextField.class).setText("Tacos");
+            find(app, "menu.prepTime", JTextField.class).setText("5");
+            find(app, "menu.save", JButton.class).doClick();
+
+            JTabbedPane reopened = new AppBuilder(directory, "truck-1").buildPanel();
+            JTable table = find(reopened, "menu.table", JTable.class);
+            assertEquals(1, table.getRowCount());
+            assertEquals("Chicken Taco", table.getValueAt(0, 0));
+            table.setRowSelectionInterval(0, 0);
+            find(reopened, "menu.edit", JButton.class).doClick();
+            assertEquals("Tacos", find(reopened, "menu.category", JTextField.class).getText());
+            assertEquals("5", find(reopened, "menu.prepTime", JTextField.class).getText());
+        });
+    }
+
+    @Test
+    void correctingInvalidPrepTimeOnTheAddFormSavesOneItem() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            final JTabbedPane app = new AppBuilder(directory, "truck-1").buildPanel();
+            final JTextField name = find(app, "menu.name", JTextField.class);
+            final JTextField price = find(app, "menu.price", JTextField.class);
+            final JTextField category = find(app, "menu.category", JTextField.class);
+            final JTextField prepTime = find(app, "menu.prepTime", JTextField.class);
+            final JButton add = find(app, "menu.save", JButton.class);
+            final JTable table = find(app, "menu.table", JTable.class);
+
+            name.setText("Chicken Taco");
+            price.setText("5.00");
+            category.setText("Tacos");
+            prepTime.setText("-1");
+            add.doClick();
+
+            assertEquals(0, table.getRowCount());
+            assertTrue(find(app, "menu.message", JTextArea.class).getText().contains("Prep time"));
+            assertEquals("Chicken Taco", name.getText());
+            assertEquals("5.00", price.getText());
+            assertEquals("Tacos", category.getText());
+            assertEquals("-1", prepTime.getText());
+
+            prepTime.setText("5");
+            add.doClick();
+            assertEquals(1, table.getRowCount());
+            assertEquals("Chicken Taco", table.getValueAt(0, 0));
+        });
+
+        final List<MenuItem> saved = new JsonMenuDataAccessObject(directory).getAllForTruck("truck-1");
+        assertEquals(1, saved.size());
+        final MenuItem taco = saved.get(0);
+        assertEquals("Chicken Taco", taco.getName());
+        assertEquals(500L, taco.getPriceCents());
+        assertEquals("Tacos", taco.getCategory());
+        assertEquals(5, taco.getPrepTimeMinutes());
+    }
+
+    @Test
     void screenActionsPersistReloadAndLeaveHistoricalRevenueUnchanged() throws Exception {
         Files.copy(Paths.get("docs", "fixtures", "completed-sales.example.json"),
                 directory.resolve("completed-sales.json"));

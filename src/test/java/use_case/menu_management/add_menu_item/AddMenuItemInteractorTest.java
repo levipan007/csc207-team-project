@@ -1,8 +1,10 @@
 package use_case.menu_management.add_menu_item;
 
+import entity.MenuItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import use_case.menu_management.menu.MenuTestSupport.FakeDataAccess;
@@ -36,6 +38,8 @@ class AddMenuItemInteractorTest {
         assertEquals(1, data.saveCalls);
         assertEquals(1, data.items.size());
         assertEquals(899, data.items.get("new-id").getPriceCents());
+        assertEquals("Other", data.items.get("new-id").getCategory());
+        assertEquals(0, data.items.get("new-id").getPrepTimeMinutes());
         assertEquals("new-id", presenter.item.getId());
         assertEquals("truck-1", presenter.item.getTruckId());
         assertEquals("Burger", presenter.item.getName());
@@ -44,6 +48,18 @@ class AddMenuItemInteractorTest {
         assertEquals("burger.png", presenter.item.getImageReference());
         assertTrue(presenter.item.isAvailable());
         assertFalse(presenter.item.isArchived());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Tacos, '', Tacos, 0", "'', 5, Other, 5"})
+    void defaultsOnlyTheDetailLeftBlank(String category, String prepTime,
+                                        String expectedCategory, int expectedMinutes) {
+        interactor.execute(taco(category, prepTime));
+
+        presenter.assertSuccess();
+        MenuItem saved = data.items.get("taco");
+        assertEquals(expectedCategory, saved.getCategory());
+        assertEquals(expectedMinutes, saved.getPrepTimeMinutes());
     }
 
     @ParameterizedTest @NullAndEmptySource
@@ -99,6 +115,34 @@ class AddMenuItemInteractorTest {
 
         assertEquals(1, data.items.size());
         assertEquals(950, presenter.item.getPriceCents());
+    }
+
+    @Test void retryComparesTheSavedCategoryAndPrepTimeWithoutOverwritingThem() {
+        AddMenuItemInputData original = taco(" Tacos ", " 5 ");
+        interactor.execute(original);
+        assertTrue(presenter.addMatchesForm);
+        assertEquals("Tacos", data.items.get("taco").getCategory());
+        assertEquals(5, data.items.get("taco").getPrepTimeMinutes());
+
+        interactor.execute(taco("Bowls", "5"));
+        assertFalse(presenter.addMatchesForm);
+        interactor.execute(taco("Tacos", "7"));
+        assertFalse(presenter.addMatchesForm);
+        interactor.execute(taco("Tacos", "5"));
+        assertTrue(presenter.addMatchesForm);
+        assertEquals(1, data.saveCalls);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "2.5", "five", "2147483648"})
+    void rejectsInvalidPrepTimeBeforeSaving(String prepTime) {
+        interactor.execute(taco("Tacos", prepTime));
+        presenter.assertFailure();
+        assertEquals(0, data.saveCalls);
+    }
+
+    private static AddMenuItemInputData taco(String category, String prepTime) {
+        return new AddMenuItemInputData("truck-1", "taco", "Chicken Taco", "", "5.00", "", category, prepTime);
     }
 
     @Test void duplicateNamesAreAllowedWhenIdsDiffer() {
