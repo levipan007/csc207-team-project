@@ -17,6 +17,15 @@
       "lines": [
         {"itemId": "example-burger", "nameAtPurchase": "Classic burger", "unitPriceCents": 950, "quantity": 1}
       ]
+    },
+    {
+      "id": "example-sale-3",
+      "truckId": "truck-1",
+      "completedAt": "2026-11-12T17:00:00Z",
+      "lines": [
+        {"itemId": "example-burger", "nameAtPurchase": "Classic burger", "unitPriceCents": 950, "quantity": 1},
+        {"itemId": "example-fries", "nameAtPurchase": "Fries", "unitPriceCents": 400, "quantity": 2}
+      ]
     }
   ]
 }

@@ -3,7 +3,6 @@ package data_access.analysis.weekly_earnings;
 import data_access.CompletedSalesDataAccess;
 import entity.CompletedSale;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import use_case.analysis.weekly_earnings.WeeklyEarningsDataAccessInterface;
 
@@ -17,14 +16,8 @@ public final class WeeklyEarningsDataAccessObject implements WeeklyEarningsDataA
 
     @Override
     public List<CompletedSale> getSalesData(String truckId, Instant start, Instant end) {
-        List<CompletedSale> filteredSales = new ArrayList<>();
-        // Keep only the sales completed at or after start and before end.
-        for (CompletedSale sale : salesDataAccess.findCompletedSales(truckId)) {
-            Instant completedAt = sale.getCompletedAt();
-            if (!completedAt.isBefore(start) && completedAt.isBefore(end)) {
-                filteredSales.add(sale);
-            }
-        }
-        return filteredSales;
+        // Ask the store for this range only, so the date filter happens in the query (Supabase)
+        // rather than after loading every sale, which could miss sales past the first page.
+        return salesDataAccess.findCompletedSales(truckId, start, end);
     }
 }
