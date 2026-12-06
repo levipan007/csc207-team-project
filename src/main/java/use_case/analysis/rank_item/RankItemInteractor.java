@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -62,15 +63,18 @@ public final class RankItemInteractor implements RankItemInputBoundary {
         }
 
         if (sorting.usesPreviousPeriod()) {
-            // Trending compares with the period before, so it needs sales from then.
+            // Trending compares with the period before, so it needs sales from then. Without them
+            // the ranking is empty (a valid result, not a failure), so the screen clears its old rows.
             if (previousSales.isEmpty()) {
-                presenter.prepareFailView("There is no previous data to compare to.");
+                presenter.prepareSuccessView(new RankItemOutputData(Collections.emptyList(), true));
                 return;
             }
         }
         else if (sales.isEmpty()) {
-            // The other sorts only look at this period: nothing sold means nothing to rank.
-            presenter.prepareFailView("No sales to rank in this period.");
+            // The other sorts only look at this period: nothing sold means an empty ranking.
+            // That is a valid result, not a failure, so the screen clears its old rows.
+            // (Returning here also stops items sold only last period from showing with 0 units.)
+            presenter.prepareSuccessView(new RankItemOutputData(Collections.emptyList()));
             return;
         }
 

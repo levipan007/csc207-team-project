@@ -1,19 +1,28 @@
 package interface_adapter.analysis.rank_item;
 
+import data_access.CompletedSalesDataAccess;
+import data_access.analysis.rank_item.RankItemDataAccessObject;
+import entity.CompletedSale;
+import entity.SaleLine;
 import interface_adapter.session.CurrentSession;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import use_case.analysis.rank_item.ItemSalesTotal;
 import use_case.analysis.rank_item.RankItemInputData;
+import use_case.analysis.rank_item.RankItemInteractor;
 import use_case.analysis.rank_item.RankItemOutputData;
 import use_case.analysis.rank_item.SortByLeastSold;
 import use_case.analysis.rank_item.SortByRevenue;
 import use_case.analysis.rank_item.SortByTrending;
 import use_case.analysis.rank_item.SortByUnits;
+import use_case.shared.DataAccessException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -110,6 +119,20 @@ class RankItemAdaptersTest {
     }
 
     @Test
+    void missingPreviousPeriodClearsTheTableAndSaysWhy() {
+        RankItemViewModel model = new RankItemViewModel();
+        RankItemPresenter presenter = new RankItemPresenter(model);
+        presenter.prepareSuccessView(new RankItemOutputData(List.of(
+                new ItemSalesTotal("taco", "Taco", 12, 2850, 0))));
+
+        presenter.prepareSuccessView(new RankItemOutputData(Collections.emptyList(), true));
+
+        assertTrue(model.getState().getRows().isEmpty());
+        assertEquals("There is no previous data to compare to.", model.getState().getMessage());
+        assertFalse(model.getState().isError());
+    }
+
+    @Test
     void failureShowsTheErrorButKeepsTheLastRanking() {
         RankItemViewModel model = new RankItemViewModel();
         AtomicInteger notifications = new AtomicInteger();
@@ -137,6 +160,80 @@ class RankItemAdaptersTest {
 
         assertFalse(model.getState().isError());
         assertEquals("", model.getState().getMessage());
+    }
+
+    // ---- Whole flow: controller -> interactor -> real DAO -> presenter -> view model ----
+
+    @Test
+    void switchingToAnEmptyPeriodClearsTheRowsAndSwitchingBackRestoresThem() {
+        // One Burger sale two days ago: inside "Last 7 days", outside "Last day".
+        CompletedSale burger = new CompletedSale("sale-1", "truck-A", Instant.now().minus(Duration.ofDays(2)),
+                List.of(new SaleLine("burger", "Burger", 1200, 1)));
+        RankItemViewModel model = new RankItemViewModel();
+        RankItemController controller = wholeFlow(truckId -> List.of(burger), model);
+
+        controller.execute("P7D", "units");
+        assertEquals(1, model.getState().getRows().size());
+        assertEquals("Burger", model.getState().getRows().get(0).getItemName());
+
+        controller.execute("P1D", "units");
+        // The Burger row from "Last 7 days" must not linger.
+        assertTrue(model.getState().getRows().isEmpty());
+        assertEquals("No sales in this period.", model.getState().getMessage());
+        assertFalse(model.getState().isError());
+
+        controller.execute("P7D", "units");
+        assertEquals(1, model.getState().getRows().size());
+        assertEquals("", model.getState().getMessage());
+    }
+
+    @Test
+    void switchingToTrendingWithNoPreviousSalesClearsTheRows() {
+        // One Burger sale two days ago: "Last 7 days" ranks it, but the 7 days before that are empty.
+        CompletedSale burger = new CompletedSale("sale-1", "truck-A", Instant.now().minus(Duration.ofDays(2)),
+                List.of(new SaleLine("burger", "Burger", 1200, 1)));
+        RankItemViewModel model = new RankItemViewModel();
+        RankItemController controller = wholeFlow(truckId -> List.of(burger), model);
+
+        controller.execute("P7D", "units");
+        assertEquals(1, model.getState().getRows().size());
+
+        controller.execute("P7D", "trending");
+        assertTrue(model.getState().getRows().isEmpty());
+        assertEquals("There is no previous data to compare to.", model.getState().getMessage());
+        assertFalse(model.getState().isError());
+    }
+
+    @Test
+    void salesFailingToLoadKeepsTheLastRankingOnScreen() {
+        CompletedSale burger = new CompletedSale("sale-1", "truck-A", Instant.now().minus(Duration.ofDays(2)),
+                List.of(new SaleLine("burger", "Burger", 1200, 1)));
+        AtomicBoolean storageBroken = new AtomicBoolean(false);
+        RankItemViewModel model = new RankItemViewModel();
+        RankItemController controller = wholeFlow(truckId -> {
+            if (storageBroken.get()) {
+                throw new DataAccessException("Sales could not be loaded.");
+            }
+            return List.of(burger);
+        }, model);
+        controller.execute("P7D", "units");
+
+        storageBroken.set(true);
+        controller.execute("P1D", "units");
+
+        // A load failure says nothing about the period, so the old ranking stays with the error.
+        assertTrue(model.getState().isError());
+        assertEquals("Sales could not be loaded.", model.getState().getMessage());
+        assertEquals("Burger", model.getState().getRows().get(0).getItemName());
+    }
+
+    /** Wires the real Rank items classes around an in-memory sales store, logged in as truck-A. */
+    private static RankItemController wholeFlow(CompletedSalesDataAccess sales, RankItemViewModel model) {
+        CurrentSession session = new CurrentSession();
+        session.logIn("owner-A", "truck-A");
+        RankItemInteractor interactor = new RankItemInteractor(
+                new RankItemDataAccessObject(sales), new RankItemPresenter(model));
+        return new RankItemController(interactor, session);
     }
 
     // ---- View model and state ----

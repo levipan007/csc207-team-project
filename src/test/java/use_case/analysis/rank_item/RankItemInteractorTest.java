@@ -12,33 +12,35 @@ import use_case.shared.DataAccessException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RankItemInteractorTest {
 
     @Test
-    void emptyDatabaseGivesAFailView() {
-        // A fake DAO that has no sales at all.
+    void emptyDatabaseGivesAnEmptyRanking() {
+        // A fake DAO that has no sales at all. Nothing sold is a valid result, not an error.
         RankItemDataAccessInterface emptyDatabase = (truckId, start, end) -> Collections.emptyList();
         RecordingPresenter presenter = new RecordingPresenter();
 
         new RankItemInteractor(emptyDatabase, presenter).execute(input(new SortByUnits()));
 
-        assertEquals(0, presenter.successCalls);
-        assertEquals(1, presenter.failCalls);
-        assertEquals("No sales to rank in this period.", presenter.error);
-        assertNull(presenter.result);
+        assertEquals(1, presenter.successCalls);
+        assertEquals(0, presenter.failCalls);
+        assertTrue(presenter.result.getItems().isEmpty());
+        assertNull(presenter.error);
     }
 
     @Test
-    void noSalesThisPeriodFailsEvenIfLastPeriodHadSales() {
-        // Units sold only looks at this period, so last period's sales don't help.
+    void noSalesThisPeriodIsEmptyEvenIfLastPeriodHadSales() {
+        // Units sold only looks at this period, so last period's taco must not show up with 0 units.
         RankItemDataAccessInterface lastPeriodOnly = periods(Collections.emptyList(), oneTacoSale());
         RecordingPresenter presenter = new RecordingPresenter();
 
         new RankItemInteractor(lastPeriodOnly, presenter).execute(input(new SortByUnits()));
 
-        assertEquals(1, presenter.failCalls);
-        assertEquals("No sales to rank in this period.", presenter.error);
+        assertEquals(1, presenter.successCalls);
+        assertEquals(0, presenter.failCalls);
+        assertTrue(presenter.result.getItems().isEmpty());
     }
 
     @Test
@@ -54,15 +56,30 @@ class RankItemInteractorTest {
     }
 
     @Test
-    void trendingWithNoPreviousSalesGivesItsOwnFailView() {
+    void trendingWithNoPreviousSalesGivesAnEmptyRankingThatSaysWhy() {
+        // This period sold a taco, but there is nothing to compare it with.
         RankItemDataAccessInterface thisPeriodOnly = periods(oneTacoSale(), Collections.emptyList());
         RecordingPresenter presenter = new RecordingPresenter();
 
         new RankItemInteractor(thisPeriodOnly, presenter).execute(input(new SortByTrending()));
 
-        assertEquals(0, presenter.successCalls);
-        assertEquals(1, presenter.failCalls);
-        assertEquals("There is no previous data to compare to.", presenter.error);
+        assertEquals(1, presenter.successCalls);
+        assertEquals(0, presenter.failCalls);
+        assertTrue(presenter.result.getItems().isEmpty());
+        assertTrue(presenter.result.isMissingPreviousPeriod());
+    }
+
+    @Test
+    void ordinaryRankingsAreNotMarkedAsMissingThePreviousPeriod() {
+        RecordingPresenter emptyPresenter = new RecordingPresenter();
+        new RankItemInteractor((truckId, start, end) -> Collections.emptyList(), emptyPresenter)
+                .execute(input(new SortByUnits()));
+        assertFalse(emptyPresenter.result.isMissingPreviousPeriod());
+
+        RecordingPresenter trendingPresenter = new RecordingPresenter();
+        new RankItemInteractor(periods(oneTacoSale(), oneTacoSale()), trendingPresenter)
+                .execute(input(new SortByTrending()));
+        assertFalse(trendingPresenter.result.isMissingPreviousPeriod());
     }
 
     @Test

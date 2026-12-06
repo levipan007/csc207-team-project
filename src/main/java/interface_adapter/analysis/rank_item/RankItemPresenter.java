@@ -29,7 +29,10 @@ public final class RankItemPresenter implements RankItemOutputBoundary {
         
         final RankItemState state = viewModel.getState();
         state.setRows(rows);
-        if (rows.isEmpty()) {
+        if (outputData.isMissingPreviousPeriod()) {
+            state.succeed("There is no previous data to compare to.");
+        }
+        else if (rows.isEmpty()) {
             state.succeed("No sales in this period.");
         }
         else {
