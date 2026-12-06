@@ -1,41 +1,78 @@
 package app;
 
-import interface_adapter.ordering.new_order.MenuOption;
+import audio.SpeechOrderAnnouncer;
+import data_access.JsonOrderDataAccessObject;
+import data_access.MenuDataAccess;
+import data_access.OrderDataAccess;
+import interface_adapter.ordering.cancel_order.CancelOrderController;
+import interface_adapter.ordering.cancel_order.CancelOrderPresenter;
+import interface_adapter.ordering.edit_order.EditOrderController;
+import interface_adapter.ordering.edit_order.EditOrderPresenter;
+import interface_adapter.ordering.finish_order.FinishOrderController;
+import interface_adapter.ordering.finish_order.FinishOrderPresenter;
+import interface_adapter.ordering.mark_ready.MarkReadyController;
+import interface_adapter.ordering.mark_ready.MarkReadyPresenter;
+import interface_adapter.ordering.new_order.NewOrderViewModel;
 import interface_adapter.ordering.order_board.OrderBoardViewModel;
-import interface_adapter.ordering.preview.PreviewOrderingController;
+import interface_adapter.ordering.place_order.PlaceOrderController;
+import interface_adapter.ordering.place_order.PlaceOrderPresenter;
+import interface_adapter.ordering.start_cooking.StartCookingController;
+import interface_adapter.ordering.start_cooking.StartCookingPresenter;
+import interface_adapter.ordering.view_open_orders.ViewOpenOrdersController;
+import interface_adapter.ordering.view_open_orders.ViewOpenOrdersPresenter;
+import interface_adapter.ordering.view_order_menu.ViewOrderMenuController;
+import interface_adapter.ordering.view_order_menu.ViewOrderMenuPresenter;
+import interface_adapter.session.CurrentSession;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 import javax.swing.JTabbedPane;
+import use_case.ordering.cancel_order.CancelOrderInteractor;
+import use_case.ordering.edit_order.EditOrderInteractor;
+import use_case.ordering.finish_order.FinishOrderInteractor;
+import use_case.ordering.mark_ready.MarkReadyInteractor;
+import use_case.ordering.mark_ready.OrderAnnouncer;
+import use_case.ordering.place_order.PlaceOrderInteractor;
+import use_case.ordering.start_cooking.StartCookingInteractor;
+import use_case.ordering.view_open_orders.ViewOpenOrdersInteractor;
+import use_case.ordering.view_order_menu.ViewOrderMenuInteractor;
 import view.ordering.CookingBoardView;
 import view.ordering.NewOrderView;
 
 /**
- * Wires ordering and the order lifecycle (Sophie). Adds the "New order" and "Cooking" tabs.
- * Owns the shared order board, and exposes the controllers other modules need
- * through getters.
+ * Wires ordering and the order lifecycle (Sophie). Adds the "New order" and
+ * "Cooking" tabs. Owns the shared order board and the order storage, and exposes
+ * them to other modules (e.g. priority ranking) through getters.
  *
- * <p>Until the ordering use cases exist, the screens run on sample menu items and
- * tickets from the Figma mid-fi, through {@link PreviewOrderingController}.
+ * <p>Orders are always kept in orders.json in the data folder, even when the menu
+ * and sales use Supabase.
  */
 public final class OrderingModule implements AppModule {
     private final AppContext context;
+    private final Predicate<String> cancelConfirmation;
     private final Clock clock;
+    private final OrderAnnouncer announcer;
+    private final OrderDataAccess orderDataAccess;
     private final OrderBoardViewModel orderBoardViewModel = new OrderBoardViewModel();
-    private final PreviewOrderingController previewController;
+    private final NewOrderViewModel newOrderViewModel = new NewOrderViewModel();
 
     public OrderingModule(AppContext context) {
-        this(context, Clock.systemDefaultZone());
+        this(context, null);
     }
 
-    public OrderingModule(AppContext context, Clock clock) {
+    /** @param cancelConfirmation asks before cancelling an order; {@code null} shows the standard dialog */
+    public OrderingModule(AppContext context, Predicate<String> cancelConfirmation) {
+        this(context, cancelConfirmation, Clock.systemDefaultZone(), new SpeechOrderAnnouncer());
+    }
+
+    /** Tests pass a fixed clock and a silent announcer. */
+    public OrderingModule(AppContext context, Predicate<String> cancelConfirmation, Clock clock,
+                          OrderAnnouncer announcer) {
         this.context = Objects.requireNonNull(context);
+        this.cancelConfirmation = cancelConfirmation;
         this.clock = Objects.requireNonNull(clock);
-        previewController = new PreviewOrderingController(orderBoardViewModel, clock, 515);
-        seedSampleTickets();
+        this.announcer = Objects.requireNonNull(announcer);
+        this.orderDataAccess = new JsonOrderDataAccessObject(context.getDataDirectory());
     }
 
     /** The one order board shared by the ordering presenters, the cooking screen and the priority ranking. */
@@ -43,47 +80,51 @@ public final class OrderingModule implements AppModule {
         return orderBoardViewModel;
     }
 
-    /** Places and advances orders until the real ordering controllers replace it. */
-    public PreviewOrderingController getPreviewController() {
-        return previewController;
-    }
-
-    public Clock getClock() {
-        return clock;
+    /** Order storage, for other areas that read orders (e.g. priority ranking). */
+    public OrderDataAccess getOrderDataAccess() {
+        return orderDataAccess;
     }
 
     @Override
     public void addTabs(JTabbedPane tabs) {
-        tabs.addTab("New order", new NewOrderView(sampleMenu(), previewController));
-        tabs.addTab("Cooking", new CookingBoardView(orderBoardViewModel, previewController, clock));
-    }
+        final CurrentSession session = context.getSession();
+        final MenuDataAccess menu = context.getMenuDataAccess();
+        final OrderBoardViewModel board = orderBoardViewModel;
 
-    // TODO(ordering): read the truck's menu through a use case instead of sample items.
-    private static List<MenuOption> sampleMenu() {
-        return Arrays.asList(
-                new MenuOption("burger", "Burger", 1250, "Mains", true),
-                new MenuOption("fried-rice", "Fried rice", 1100, "Mains", true),
-                new MenuOption("tacos", "Tacos (3)", 1000, "Mains", true),
-                new MenuOption("poutine", "Poutine", 950, "Mains", true),
-                new MenuOption("fries", "Fries", 500, "Sides", true),
-                new MenuOption("spring-rolls", "Spring rolls", 600, "Sides", false),
-                new MenuOption("pop", "Pop", 250, "Drinks", true),
-                new MenuOption("lemonade", "Lemonade", 350, "Drinks", true),
-                new MenuOption("water", "Water", 150, "Drinks", true),
-                new MenuOption("churros", "Churros", 450, "Desserts", false));
-    }
+        final PlaceOrderController place = new PlaceOrderController(new PlaceOrderInteractor(orderDataAccess, menu,
+                new PlaceOrderPresenter(board, newOrderViewModel), clock), session);
+        final EditOrderController edit = new EditOrderController(new EditOrderInteractor(orderDataAccess, menu,
+                new EditOrderPresenter(board, newOrderViewModel)), session);
+        final CancelOrderController cancel = new CancelOrderController(new CancelOrderInteractor(orderDataAccess,
+                new CancelOrderPresenter(board)), session);
+        final StartCookingController start = new StartCookingController(new StartCookingInteractor(
+                orderDataAccess, new StartCookingPresenter(board)), session);
+        final MarkReadyController ready = new MarkReadyController(new MarkReadyInteractor(orderDataAccess,
+                announcer, new MarkReadyPresenter(board), clock), session);
+        final FinishOrderController finish = new FinishOrderController(new FinishOrderInteractor(orderDataAccess,
+                context.getSalesDataAccess(), new FinishOrderPresenter(board), clock), session);
+        final ViewOrderMenuController menuLoader = new ViewOrderMenuController(new ViewOrderMenuInteractor(menu,
+                new ViewOrderMenuPresenter(newOrderViewModel)), session);
+        final ViewOpenOrdersController ordersLoader = new ViewOpenOrdersController(new ViewOpenOrdersInteractor(
+                orderDataAccess, new ViewOpenOrdersPresenter(board, newOrderViewModel), clock), session);
 
-    private void seedSampleTickets() {
-        seed(509, 15, "READY", "1 × Burger", "1 × Fries");
-        seed(510, 12, "IN_PROGRESS", "2 × Burger (No onions)", "1 × Pop", "1 × Fried rice");
-        seed(511, 9, "IN_PROGRESS", "1 × Poutine", "2 × Lemonade");
-        seed(514, 6, "IN_PROGRESS", "2 × Churros");
-        seed(512, 4, "PLACED", "3 × Tacos (No cilantro)");
-        seed(513, 2, "PLACED", "1 × Fried rice", "1 × Spring rolls", "1 × Water");
-    }
+        final NewOrderView newOrder = new NewOrderView(newOrderViewModel, place, edit, menuLoader);
+        final CookingBoardView cooking = new CookingBoardView(board, start, ready, finish, cancel, ticket -> {
+            newOrder.startEditing(ticket);
+            tabs.setSelectedComponent(newOrder);
+        }, cancelConfirmation, clock);
 
-    private void seed(int number, int minutesAgo, String status, String... lines) {
-        final Instant placedAt = clock.instant().minus(Duration.ofMinutes(minutesAgo));
-        previewController.seed(number, Arrays.asList(lines), status, placedAt);
+        tabs.addTab("New order", newOrder);
+        tabs.addTab("Cooking", cooking);
+        // The menu can change on the Menu tab, and the order number starts again at 1 each
+        // day, so reload both whenever the order screen is opened.
+        tabs.addChangeListener(event -> {
+            if (tabs.getSelectedComponent() == newOrder) {
+                newOrder.refresh();
+                ordersLoader.execute();
+            }
+        });
+        newOrder.refresh();
+        ordersLoader.execute();
     }
 }

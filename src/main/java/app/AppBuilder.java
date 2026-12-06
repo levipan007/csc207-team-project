@@ -106,7 +106,7 @@ public final class AppBuilder {
     }
 
     private JTabbedPane buildTabs(AppContext context, AccountsModule accounts) {
-        final OrderingModule ordering = new OrderingModule(context);
+        final OrderingModule ordering = new OrderingModule(context, archiveConfirmation);
         final List<AppModule> modules = List.of(
                 new MenuModule(context, archiveConfirmation),
                 ordering,

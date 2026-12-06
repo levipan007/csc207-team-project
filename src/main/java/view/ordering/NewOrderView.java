@@ -1,7 +1,15 @@
 package view.ordering;
 
+import interface_adapter.ordering.OrderLineInput;
+import interface_adapter.ordering.edit_order.EditOrderController;
 import interface_adapter.ordering.new_order.MenuOption;
-import interface_adapter.ordering.preview.PreviewOrderingController;
+import interface_adapter.ordering.new_order.NewOrderState;
+import interface_adapter.ordering.new_order.NewOrderViewModel;
+import interface_adapter.ordering.new_order.NewOrderViewModelListener;
+import interface_adapter.ordering.order_board.OrderTicketRow;
+import interface_adapter.ordering.order_board.TicketLine;
+import interface_adapter.ordering.place_order.PlaceOrderController;
+import interface_adapter.ordering.view_order_menu.ViewOrderMenuController;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
@@ -43,30 +51,96 @@ import view.theme.Theme;
  * The Figma "v2 / New order" screen. The driver only touches the grid: a tap adds
  * an item, and the stepper on the card changes its quantity. The order panel on
  * the right is read-only apart from Cancel and Place order.
+ *
+ * <p>The same screen edits an open order: {@link #startEditing} loads its lines
+ * into the cart, and Place order becomes Save changes.
  */
-public final class NewOrderView extends JPanel {
+public final class NewOrderView extends JPanel implements NewOrderViewModelListener {
     private static final String ALL = "All";
     private static final int STEPPER_OVERHANG = 20;
 
-    private final List<MenuOption> options;
-    private final PreviewOrderingController controller;
-    private final Map<MenuOption, Integer> cart = new LinkedHashMap<>();
+    private final NewOrderViewModel viewModel;
+    private final PlaceOrderController placeController;
+    private final EditOrderController editController;
+    private final ViewOrderMenuController menuController;
+    private final Map<String, MenuOption> options = new LinkedHashMap<>();
+    /** Items in the cart that are no longer on the menu, kept while editing an order that has them. */
+    private final Map<String, MenuOption> offMenu = new LinkedHashMap<>();
+    private final Map<String, Integer> cart = new LinkedHashMap<>();
+    private final Map<String, String> notes = new LinkedHashMap<>();
+    private final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JPanel grid = new ScrollablePanel(new ResponsiveGridLayout(160, 16, 0));
     private final JPanel lines = new ScrollablePanel(null);
     private final JLabel orderTitle = new JLabel();
+    private final JLabel message = new JLabel(" ");
     private final JLabel total = new JLabel();
     private final PillButton placeOrder = new PillButton("Place order", PillButton.Style.PRIMARY, 56);
     private final PillButton cancel = new PillButton("Cancel", PillButton.Style.DANGER, 56);
     private String category = ALL;
+    private int seenPlacedCount;
+    private String editingOrderId;
+    private int editingOrderNumber;
 
-    public NewOrderView(List<MenuOption> options, PreviewOrderingController controller) {
+    public NewOrderView(NewOrderViewModel viewModel, PlaceOrderController placeController,
+                        EditOrderController editController, ViewOrderMenuController menuController) {
         super(new BorderLayout(24, 0));
-        this.options = new ArrayList<>(options);
-        this.controller = Objects.requireNonNull(controller);
+        this.viewModel = Objects.requireNonNull(viewModel);
+        this.placeController = Objects.requireNonNull(placeController);
+        this.editController = Objects.requireNonNull(editController);
+        this.menuController = Objects.requireNonNull(menuController);
         setBackground(Theme.BG_CANVAS);
         setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
         add(buildPicker(), BorderLayout.CENTER);
         add(buildOrderPanel(), BorderLayout.EAST);
+        seenPlacedCount = viewModel.getState().getPlacedCount();
+        viewModel.addListener(this);
+        stateChanged();
+    }
+
+    /** Reloads the menu, so items sold out or added on the Menu tab show up. */
+    public void refresh() {
+        menuController.execute();
+    }
+
+    /** Loads an open order into the cart; Save changes then replaces its lines. */
+    public void startEditing(OrderTicketRow ticket) {
+        cart.clear();
+        notes.clear();
+        offMenu.clear();
+        for (TicketLine line : ticket.getLines()) {
+            if (!options.containsKey(line.getMenuItemId())) {
+                offMenu.put(line.getMenuItemId(), new MenuOption(line.getMenuItemId(), line.getName(),
+                        line.getUnitPriceCents(), "", true));
+            }
+            cart.merge(line.getMenuItemId(), line.getQuantity(), Integer::sum);
+            if (!line.getNote().isEmpty()) {
+                notes.putIfAbsent(line.getMenuItemId(), line.getNote());
+            }
+        }
+        editingOrderId = ticket.getOrderId();
+        editingOrderNumber = ticket.getOrderNumber();
+        showMessage("", false);
+        render();
+    }
+
+    /** True while an existing order is loaded for editing. */
+    public boolean isEditing() {
+        return editingOrderId != null;
+    }
+
+    @Override
+    public void stateChanged() {
+        final NewOrderState state = viewModel.getState();
+        options.clear();
+        for (MenuOption option : state.getOptions()) {
+            options.put(option.getId(), option);
+        }
+        if (state.getPlacedCount() != seenPlacedCount) {
+            seenPlacedCount = state.getPlacedCount();
+            clearCart();
+        }
+        showMessage(state.getMessage(), state.isError());
+        rebuildChips();
         render();
     }
 
@@ -82,11 +156,24 @@ public final class NewOrderView extends JPanel {
         title.setAlignmentX(LEFT_ALIGNMENT);
         header.add(title);
         header.add(Box.createVerticalStrut(16));
-        final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         chips.setOpaque(false);
         chips.setAlignmentX(LEFT_ALIGNMENT);
+        header.add(chips);
+        picker.add(header, BorderLayout.NORTH);
+        grid.setName("order.grid");
+        grid.setBorder(BorderFactory.createEmptyBorder(0, 0, 16, 0));
+        picker.add(ScrollablePanel.scroll(grid), BorderLayout.CENTER);
+        return picker;
+    }
+
+    private void rebuildChips() {
+        final Set<String> names = categories();
+        if (!names.contains(category)) {
+            category = ALL;
+        }
+        chips.removeAll();
         final ButtonGroup group = new ButtonGroup();
-        for (String name : categories()) {
+        for (String name : names) {
             final Chip chip = new Chip(name);
             chip.setName("order.category." + name);
             chip.setSelected(name.equals(category));
@@ -100,12 +187,8 @@ public final class NewOrderView extends JPanel {
             }
             chips.add(chip);
         }
-        header.add(chips);
-        picker.add(header, BorderLayout.NORTH);
-        grid.setName("order.grid");
-        grid.setBorder(BorderFactory.createEmptyBorder(0, 0, 16, 0));
-        picker.add(ScrollablePanel.scroll(grid), BorderLayout.CENTER);
-        return picker;
+        chips.revalidate();
+        chips.repaint();
     }
 
     private JPanel buildOrderPanel() {
@@ -119,6 +202,7 @@ public final class NewOrderView extends JPanel {
         top.setOpaque(false);
         orderTitle.setFont(Theme.bold(32));
         orderTitle.setForeground(Theme.TEXT_PRIMARY);
+        orderTitle.setName("order.title");
         top.add(orderTitle, BorderLayout.NORTH);
         top.add(divider(), BorderLayout.SOUTH);
         panel.add(top, BorderLayout.NORTH);
@@ -129,7 +213,13 @@ public final class NewOrderView extends JPanel {
 
         final JPanel footer = new JPanel(new BorderLayout(0, 14));
         footer.setOpaque(false);
-        footer.add(divider(), BorderLayout.NORTH);
+        final JPanel above = new JPanel(new BorderLayout(0, 10));
+        above.setOpaque(false);
+        message.setName("order.message");
+        message.setFont(Theme.medium(14));
+        above.add(message, BorderLayout.NORTH);
+        above.add(divider(), BorderLayout.SOUTH);
+        footer.add(above, BorderLayout.NORTH);
         final JPanel totalRow = new JPanel(new BorderLayout());
         totalRow.setOpaque(false);
         final JLabel totalLabel = new JLabel("Total");
@@ -144,13 +234,14 @@ public final class NewOrderView extends JPanel {
         final JPanel buttons = new JPanel(new BorderLayout(12, 0));
         buttons.setOpaque(false);
         cancel.setName("order.cancel");
-        cancel.setPreferredSize(new Dimension(88, 56));
+        cancel.setPreferredSize(new Dimension(96, 56));
         cancel.addActionListener(event -> {
-            cart.clear();
+            clearCart();
+            showMessage("", false);
             render();
         });
         placeOrder.setName("order.place");
-        placeOrder.addActionListener(event -> place());
+        placeOrder.addActionListener(event -> submit());
         buttons.add(cancel, BorderLayout.WEST);
         buttons.add(placeOrder, BorderLayout.CENTER);
         footer.add(buttons, BorderLayout.SOUTH);
@@ -158,46 +249,75 @@ public final class NewOrderView extends JPanel {
         return panel;
     }
 
-    private void place() {
-        final List<String> itemLines = new ArrayList<>();
-        for (Map.Entry<MenuOption, Integer> entry : cart.entrySet()) {
-            itemLines.add(entry.getValue() + " × " + entry.getKey().getName());
+    private void submit() {
+        final List<OrderLineInput> input = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : cart.entrySet()) {
+            input.add(new OrderLineInput(entry.getKey(), entry.getValue(), notes.get(entry.getKey())));
         }
-        controller.placeOrder(itemLines);
+        if (isEditing()) {
+            editController.execute(editingOrderId, input);
+        }
+        else {
+            placeController.execute(input);
+        }
+    }
+
+    private void clearCart() {
         cart.clear();
-        render();
+        notes.clear();
+        offMenu.clear();
+        editingOrderId = null;
+        editingOrderNumber = 0;
     }
 
     private void change(MenuOption option, int delta) {
-        final int quantity = cart.getOrDefault(option, 0) + delta;
+        showMessage("", false);
+        final int quantity = cart.getOrDefault(option.getId(), 0) + delta;
         if (quantity <= 0) {
-            cart.remove(option);
+            cart.remove(option.getId());
+            notes.remove(option.getId());
         }
         else {
-            cart.put(option, quantity);
+            cart.put(option.getId(), quantity);
         }
         render();
+    }
+
+    private MenuOption lookup(String itemId) {
+        final MenuOption option = options.get(itemId);
+        return option != null ? option : offMenu.get(itemId);
     }
 
     private void render() {
         grid.removeAll();
-        for (MenuOption option : options) {
+        for (MenuOption option : options.values()) {
             if (ALL.equals(category) || option.getCategory().equals(category)) {
-                grid.add(new Cell(option, cart.getOrDefault(option, 0)));
+                grid.add(new Cell(option, cart.getOrDefault(option.getId(), 0)));
             }
+        }
+        if (options.isEmpty()) {
+            final JLabel empty = new JLabel("Add items on the Menu tab to start taking orders.");
+            empty.setFont(Theme.medium(14));
+            empty.setForeground(Theme.TEXT_SECONDARY);
+            grid.add(empty);
         }
         grid.revalidate();
         grid.repaint();
 
         lines.removeAll();
         long sum = 0;
-        for (Map.Entry<MenuOption, Integer> entry : cart.entrySet()) {
-            final long lineTotal = entry.getKey().getPriceCents() * entry.getValue();
+        for (Map.Entry<String, Integer> entry : cart.entrySet()) {
+            final MenuOption option = lookup(entry.getKey());
+            if (option == null) {
+                continue;
+            }
+            final long lineTotal = option.getPriceCents() * entry.getValue();
             sum += lineTotal;
             if (lines.getComponentCount() > 0) {
                 lines.add(Box.createVerticalStrut(14));
             }
-            lines.add(new OrderLine(entry.getValue(), entry.getKey().getName(), null, money(lineTotal)));
+            lines.add(new OrderLine(entry.getValue(), option.getName(), notes.get(entry.getKey()),
+                    money(lineTotal)));
         }
         if (cart.isEmpty()) {
             final JLabel empty = new JLabel("Tap an item to add it");
@@ -208,16 +328,31 @@ public final class NewOrderView extends JPanel {
         }
         lines.revalidate();
         lines.repaint();
-        orderTitle.setText("Order #" + controller.getNextOrderNumber());
+        if (isEditing()) {
+            orderTitle.setText("Edit order #" + editingOrderNumber);
+            placeOrder.setText("Save changes");
+            cancel.setText("Discard");
+        }
+        else {
+            final int next = viewModel.getState().getNextOrderNumber();
+            orderTitle.setText(next > 0 ? "Order #" + next : "New order");
+            placeOrder.setText("Place order");
+            cancel.setText("Cancel");
+        }
         total.setText(money(sum));
         placeOrder.setEnabled(!cart.isEmpty());
-        cancel.setEnabled(!cart.isEmpty());
+        cancel.setEnabled(!cart.isEmpty() || isEditing());
+    }
+
+    private void showMessage(String text, boolean error) {
+        message.setText(text == null || text.isEmpty() ? " " : text);
+        message.setForeground(error ? Theme.TEXT_DANGER : Theme.TEXT_SECONDARY);
     }
 
     private Set<String> categories() {
         final Set<String> result = new LinkedHashSet<>();
         result.add(ALL);
-        for (MenuOption option : options) {
+        for (MenuOption option : options.values()) {
             result.add(option.getCategory());
         }
         return result;
