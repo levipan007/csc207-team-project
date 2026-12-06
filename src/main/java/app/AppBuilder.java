@@ -104,7 +104,6 @@ public final class AppBuilder {
         final List<AppModule> modules = List.of(
                 new MenuModule(context, archiveConfirmation),
                 ordering,
-                new CookingModule(context, ordering),
                 new AnalysisModule(context, ordering),
                 accounts);
 
