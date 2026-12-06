@@ -88,11 +88,13 @@ public final class RankItemInteractor implements RankItemInputBoundary {
         addUp(sales, units, revenue, names, nameTimes);
         addUp(previousSales, previousUnits, previousRevenue, names, nameTimes);
 
-        // One total per item sold in either period. An item that only sold last period
-        // gets 0 units now, so trending can show it dropping.
-        Set<String> itemIds = new HashSet<>();
-        itemIds.addAll(units.keySet());
-        itemIds.addAll(previousUnits.keySet());
+        // One total per item sold this period. Only trending also includes items that sold
+        // just last period (with 0 units now), so it can show them dropping. The other sorts
+        // rank this period alone, so last period's items must not appear with 0 sold.
+        Set<String> itemIds = new HashSet<>(units.keySet());
+        if (sorting.usesPreviousPeriod()) {
+            itemIds.addAll(previousUnits.keySet());
+        }
         List<ItemSalesTotal> itemTotals = new ArrayList<>();
 
         for (String itemId : itemIds) {
