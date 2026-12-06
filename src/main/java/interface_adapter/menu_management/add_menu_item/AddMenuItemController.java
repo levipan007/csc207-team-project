@@ -19,12 +19,18 @@ public final class AddMenuItemController {
     }
 
     public void execute(String name, String description, String price, String imageReference) {
+        execute(name, description, price, imageReference, "", "");
+    }
+
+    public void execute(String name, String description, String price, String imageReference,
+                        String category, String prepTime) {
         final String truckId = session.getTruckId();
         if (draftItemId == null || !truckId.equals(draftTruckId)) {
             draftItemId = UUID.randomUUID().toString();
             draftTruckId = truckId;
         }
-        inputBoundary.execute(new AddMenuItemInputData(truckId, draftItemId, name, description, price, imageReference));
+        inputBoundary.execute(new AddMenuItemInputData(truckId, draftItemId, name, description,
+                price, imageReference, category, prepTime));
     }
 
     /** The form was cleared after a confirmed save, or the owner chose to start over. */
