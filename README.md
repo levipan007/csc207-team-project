@@ -41,14 +41,17 @@ mvn exec:java
 ```
 
 `mvn verify` runs the tests and Checkstyle and writes the JaCoCo coverage report to
-`target/site/jacoco/index.html`. The standalone app uses the local `data/` directory
-and truck ID `truck-1` by default:
+`target/site/jacoco/index.html`. The app starts on the login screen: click
+"Create an account", then log in to open your truck. Accounts are saved in
+`data/accounts.json`, and only a hash of each password is stored.
+
+While developing you can skip login and open a truck directly:
 
 ```sh
 mvn exec:java -Dexec.args="--data-dir demo-data --truck-id truck-1"
 ```
 
-The standalone truck selector is a development context, not authentication.
+`--truck-id` is a development shortcut, not authentication.
 A missing completed-sales file produces an empty report. No sales are invented.
 For the documented sample fixture and integration instructions, see
 [Levi's module guide](docs/levi-menu-module.md).
@@ -189,9 +192,6 @@ summary already reads.
 
 ## Remaining team integrations
 
-- Split app wiring into one module per area, and supply the logged-in truck to
-  every controller through a shared session (Talha's login replaces the
-  development truck selector).
 - Save orders and completed sales from Sophie's order workflow.
 - Use `CompletedSale` totals in both the sales summary and Heng's analytics, so
   they always agree.
