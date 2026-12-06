@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,8 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WeeklyEarningsInteractorTest {
     private static final ZoneId TORONTO = ZoneId.of("America/Toronto");
-    /** "Now" in every test: Wednesday Dec 2, 2026, noon in Toronto. This week is Mon Nov 30 - Sun Dec 6. */
-    private static final Clock WEDNESDAY = Clock.fixed(toronto(2026, 12, 2, 12, 0), ZoneOffset.UTC);
+    /**
+     * "Now" in every test: Wednesday Dec 2, 2026, noon in Toronto. This week is Mon Nov 30 - Sun Dec 6.
+     * The clock is set to Toronto time so the tests give the same result on any computer.
+     */
+    private static final Clock WEDNESDAY = Clock.fixed(toronto(2026, 12, 2, 12, 0), TORONTO);
     private static final LocalDate THIS_MONDAY = LocalDate.of(2026, 11, 30);
 
     @Test
@@ -84,12 +86,12 @@ class WeeklyEarningsInteractorTest {
     }
 
     @Test
-    void addsUpEachDaysSalesInTorontoTime() {
+    void addsUpEachDaysSalesInTheClocksTimeZone() {
         List<CompletedSale> thisWeek = List.of(
                 sale("mon-1", toronto(2026, 11, 30, 12, 0), 1000),
                 sale("mon-2", toronto(2026, 11, 30, 18, 0), 500),
                 sale("wed", toronto(2026, 12, 2, 9, 0), 2000),
-                // 11:30 pm Sunday in Toronto is already Monday in UTC: it must count as Sunday.
+                // 11:30 pm Sunday on a Toronto clock is already Monday in UTC: it must count as Sunday.
                 sale("sun-late", toronto(2026, 12, 6, 23, 30), 750));
         RecordingPresenter presenter = new RecordingPresenter();
 

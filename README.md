@@ -31,6 +31,7 @@ screen and recommendations are still in progress.
 - Define `Owner` (password stored as a hash) and `Truck` entities for accounts and truck profiles.
 - Define `Order`, whose lifecycle uses the State pattern, with tests for every valid and invalid transition.
 - Rank menu items by units sold, revenue, least sold or trending over a chosen period, in the Analysis tab.
+- Show weekly earnings: revenue per day, the week's total and the change from the week before.
 
 ## Run
 
@@ -143,7 +144,7 @@ Use cases (lead: Heng):
 | Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | No sales in the period shows "No sales to rank in this period."; trending with no sales in the period before shows "There is no previous data to compare to."; sales that can't be loaded show an error. |
 | Tentative priority | Planned | Open orders are ranked by which to cook next, each with a short reason. | No open orders shows an empty list. |
 | Sales insights | Planned | Orders and revenue per hour, and average order value per day. | No sales shows zeros. |
-| Weekly earnings | Planned | Revenue per day for a chosen week, the total, and the change from last week. | No previous week shows "no prior data". |
+| Weekly earnings | **Done** | Owner opens Analysis → Weekly earnings and picks this week, last week, 2 or 3 weeks ago. Revenue for each day (Monday to Sunday), the week's total and the change from the week before (in dollars and percent) are shown. | Days without sales show $0.00; no sales in the week before shows "No prior data"; sales that can't be loaded show an error. |
 
 Rank items can sort four ways:
 
@@ -156,6 +157,9 @@ Rank items can sort four ways:
 Ties are broken by the other number (revenue or units), then by item, so the order
 never changes between refreshes. An item that sold last period but not this one
 still appears, with 0 units, so trending can show it dropping.
+
+Weeks run Monday to Sunday. Like Rank items, Weekly earnings uses the computer's
+time zone, so a sale late on Sunday evening counts for Sunday, not Monday.
 
 Analytics read the logged-in truck's completed sales only, so cancelled or
 unfinished orders never count. Each sort is its own class behind one interface

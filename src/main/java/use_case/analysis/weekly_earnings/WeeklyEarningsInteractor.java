@@ -13,8 +13,6 @@ import use_case.shared.DataAccessException;
 
 /** Adds up a truck's revenue for each day of a Monday-to-Sunday week and compares it with the week before. */
 public final class WeeklyEarningsInteractor implements WeeklyEarningsInputBoundary {
-    /** Days are counted in Toronto time, the same as the sales summary, so both agree on which day a sale was. */
-    static final ZoneId TORONTO = ZoneId.of("America/Toronto");
     private static final int DAYS_IN_WEEK = 7;
 
     private final WeeklyEarningsDataAccessInterface dataAccess;
@@ -22,8 +20,9 @@ public final class WeeklyEarningsInteractor implements WeeklyEarningsInputBounda
     private final Clock clock;
 
     /**
-     * The clock says what "this week" is. The app passes the real clock; tests pass a fixed
-     * one so the week is always the same.
+     * The clock says what "this week" is and which time zone days are counted in. The app
+     * passes the computer's clock (like Rank items); tests pass a fixed one so the week is
+     * always the same.
      */
     public WeeklyEarningsInteractor(WeeklyEarningsDataAccessInterface dataAccess,
                                     WeeklyEarningsOutputBoundary presenter, Clock clock) {
@@ -41,12 +40,13 @@ public final class WeeklyEarningsInteractor implements WeeklyEarningsInputBounda
             return;
         }
 
-        // The chosen week runs from Monday 00:00 to the next Monday 00:00, Toronto time.
-        LocalDate today = LocalDate.now(clock.withZone(TORONTO));
+        // The chosen week runs from Monday 00:00 to the next Monday 00:00, in the clock's time zone.
+        ZoneId zone = clock.getZone();
+        LocalDate today = LocalDate.now(clock);
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(weeksAgo);
-        Instant weekStart = monday.atStartOfDay(TORONTO).toInstant();
-        Instant weekEnd = monday.plusWeeks(1).atStartOfDay(TORONTO).toInstant();
-        Instant previousWeekStart = monday.minusWeeks(1).atStartOfDay(TORONTO).toInstant();
+        Instant weekStart = monday.atStartOfDay(zone).toInstant();
+        Instant weekEnd = monday.plusWeeks(1).atStartOfDay(zone).toInstant();
+        Instant previousWeekStart = monday.minusWeeks(1).atStartOfDay(zone).toInstant();
 
         List<CompletedSale> sales;
         List<CompletedSale> previousSales;
@@ -63,7 +63,7 @@ public final class WeeklyEarningsInteractor implements WeeklyEarningsInputBounda
         // Add each sale to the day it was completed on: Monday is index 0, Sunday is 6.
         long[] dailyCents = new long[DAYS_IN_WEEK];
         for (CompletedSale sale : sales) {
-            int dayIndex = sale.getCompletedAt().atZone(TORONTO).getDayOfWeek().getValue() - 1;
+            int dayIndex = sale.getCompletedAt().atZone(zone).getDayOfWeek().getValue() - 1;
             dailyCents[dayIndex] = Math.addExact(dailyCents[dayIndex], sale.totalCents());
         }
 

@@ -71,7 +71,7 @@ public final class AnalysisModule implements AppModule {
         final WeeklyEarningsViewModel viewModel = new WeeklyEarningsViewModel();
         final WeeklyEarningsPresenter presenter = new WeeklyEarningsPresenter(viewModel);
         final WeeklyEarningsInteractor interactor = new WeeklyEarningsInteractor(
-                new WeeklyEarningsDataAccessObject(context.getSalesDataAccess()), presenter, Clock.systemUTC());
+                new WeeklyEarningsDataAccessObject(context.getSalesDataAccess()), presenter, Clock.systemDefaultZone());
         final WeeklyEarningsController controller = new WeeklyEarningsController(interactor, context.getSession());
         return new WeeklyEarningsView(viewModel, controller);
     }
