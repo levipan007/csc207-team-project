@@ -130,6 +130,42 @@ class MenuViewTest {
     }
 
     @Test
+    void refreshKeepsSelectedItemAfterSortingAndCombinedFilters() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Harness h = new Harness(true);
+            MenuItem combo = new MenuItem("combo", "truck-A", "Burger combo", "", 1000, "", true, false);
+            MenuItem archived = new MenuItem("old", "truck-A", "Old burger", "", 500, "", false, true);
+            MenuItem drink = new MenuItem("drink", "truck-A", "Drink", "", 100, "", true, false);
+            ViewMenuPresenter presenter = new ViewMenuPresenter(h.model);
+            presenter.prepareSuccessView(new ViewMenuOutputData(Arrays.asList(
+                    new MenuItemData(combo), new MenuItemData(item()),
+                    new MenuItemData(archived), new MenuItemData(drink))));
+            text(h.view, "menu.search").setText("burger");
+            JCheckBox showArchived = (JCheckBox) find(h.view, "menu.showArchived");
+            showArchived.doClick();
+            h.table().getRowSorter().toggleSortOrder(1);
+            assertEquals(3, h.table().getRowCount());
+            assertEquals("Burger", h.table().getValueAt(1, 0));
+            h.table().setRowSelectionInterval(1, 1);
+
+            MenuItem repriced = item().withDetails("Burger", "With lettuce", 1250, "");
+            presenter.prepareSuccessView(new ViewMenuOutputData(Arrays.asList(
+                    new MenuItemData(repriced), new MenuItemData(drink),
+                    new MenuItemData(combo), new MenuItemData(archived))));
+            assertEquals(3, h.table().getRowCount());
+            assertEquals(2, h.table().getSelectedRow());
+            assertEquals("Burger", h.table().getValueAt(2, 0));
+            assertEquals(1250L, h.table().getValueAt(2, 1));
+            button(h.view, "menu.availability").doClick();
+            assertEquals("item-1", h.availability.get().getItemId());
+
+            showArchived.doClick();
+            assertEquals(2, h.table().getRowCount());
+            assertEquals("Burger", h.table().getValueAt(h.table().getSelectedRow(), 0));
+        });
+    }
+
+    @Test
     void cancelledArchiveDoesNotInvokeUseCaseAndNewItemCancelsEditing() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             Harness h = new Harness(false);

@@ -120,6 +120,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         add(message, BorderLayout.SOUTH);
         viewModel.addListener(this);
         lastChange = viewModel.getState().getSuccessfulChange();
+        filterRows();
         render();
     }
 
@@ -440,7 +441,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         String selectedId = selection == null ? null : selection.getId();
         MenuState state = viewModel.getState();
         tableModel.setItems(state.getItems());
-        filterRows();
         if (selectedId != null) {
             for (int row = 0; row < tableModel.getRowCount(); row++) {
                 if (tableModel.getItem(row).getId().equals(selectedId)) {
