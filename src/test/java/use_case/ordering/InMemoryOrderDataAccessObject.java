@@ -5,7 +5,10 @@ import entity.OrderItem;
 import entity.OrderStatus;
 import use_case.ordering.cancel_order.CancelOrderDataAccessInterface;
 import use_case.ordering.edit_order.EditOrderDataAccessInterface;
+import use_case.ordering.finish_order.FinishOrderDataAccessInterface;
+import use_case.ordering.mark_ready.MarkReadyDataAccessInterface;
 import use_case.ordering.place_order.PlaceOrderDataAccessInterface;
+import use_case.ordering.start_cooking.StartCookingDataAccessInterface;
 import use_case.shared.DataAccessException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,7 +24,8 @@ import java.util.Optional;
  * {@link #failNextSave} to simulate a storage failure.
  */
 public final class InMemoryOrderDataAccessObject implements PlaceOrderDataAccessInterface,
-        EditOrderDataAccessInterface, CancelOrderDataAccessInterface {
+        EditOrderDataAccessInterface, CancelOrderDataAccessInterface, StartCookingDataAccessInterface,
+        MarkReadyDataAccessInterface, FinishOrderDataAccessInterface {
     private final Map<String, Order> orders = new LinkedHashMap<>();
     private boolean failNextSave;
     private int saveCount;
