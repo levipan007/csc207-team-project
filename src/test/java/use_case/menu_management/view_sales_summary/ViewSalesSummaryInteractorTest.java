@@ -75,6 +75,30 @@ class ViewSalesSummaryInteractorTest {
     }
 
     @Test
+    void springDaylightSavingReportIncludesTheWholeLocalDayAndExcludesAdjacentDays() {
+        // Toronto changes from UTC-5 to UTC-4, so this local day lasts 23 hours.
+        final LocalDate springChange = LocalDate.of(2026, 3, 8);
+        final List<CompletedSale> sales = Arrays.asList(
+                sale("before", "truck-a", "2026-03-08T04:59:59.999999999Z", line("burger", "Burger", 9000, 1)),
+                sale("start", "truck-a", "2026-03-08T05:00:00Z", line("burger", "Burger", 100, 1)),
+                sale("before-jump", "truck-a", "2026-03-08T06:59:59.999999999Z", line("burger", "Burger", 200, 1)),
+                sale("after-jump", "truck-a", "2026-03-08T07:00:00Z", line("burger", "Burger", 300, 1)),
+                sale("end", "truck-a", "2026-03-09T03:59:59.999999999Z", line("burger", "Burger", 400, 1)),
+                sale("after", "truck-a", "2026-03-09T04:00:00Z", line("burger", "Burger", 9000, 1)));
+        final RecordingPresenter presenter = new RecordingPresenter();
+        new ViewSalesSummaryInteractor(truck -> sales, presenter).execute(input(springChange, springChange));
+
+        assertEquals(1, presenter.successCalls);
+        assertEquals(0, presenter.failureCalls);
+        assertEquals(4, presenter.result.getOrderCount());
+        assertEquals(4, presenter.result.getItemCount());
+        assertEquals(1000, presenter.result.getTotalRevenueCents());
+        assertEquals(1, presenter.result.getTopItems().size());
+        assertEquals(4, presenter.result.getTopItems().get(0).getQuantity());
+        assertEquals(1000, presenter.result.getTopItems().get(0).getRevenueCents());
+    }
+
+    @Test
     void itemsRankByUnitsThenRevenueThenItemId() {
         final RecordingPresenter presenter = new RecordingPresenter();
         new ViewSalesSummaryInteractor(truck -> Collections.singletonList(
