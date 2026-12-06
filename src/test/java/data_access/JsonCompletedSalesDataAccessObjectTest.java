@@ -2,6 +2,7 @@ package data_access;
 
 import entity.CompletedSale;
 import entity.MenuItem;
+import entity.SaleLine;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import use_case.shared.DataAccessException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -100,5 +102,36 @@ class JsonCompletedSalesDataAccessObjectTest {
                 .put("nameAtPurchase", "Burger bought earlier").put("unitPriceCents", 1200).put("quantity", 2);
         return new JSONObject().put("id", id).put("truckId", truck)
                 .put("completedAt", "2026-11-20T17:00:00Z").put("lines", new JSONArray().put(line));
+    }
+
+    @Test
+    void savedSaleIsReadBackAndSavingAgainReplacesIt() throws IOException {
+        final JsonCompletedSalesDataAccessObject dao = new JsonCompletedSalesDataAccessObject(directory);
+        final Instant at = Instant.parse("2026-12-06T18:15:00Z");
+        dao.saveSale(new CompletedSale("o1", "truck-1", at, List.of(
+                new SaleLine("burger", "Burger", 1250, 2))));
+        dao.saveSale(new CompletedSale("o2", "truck-2", at, List.of(
+                new SaleLine("pop", "Pop", 250, 1))));
+        dao.saveSale(new CompletedSale("o1", "truck-1", at, List.of(
+                new SaleLine("burger", "Burger", 1250, 3))));
+
+        final List<CompletedSale> reloaded =
+                new JsonCompletedSalesDataAccessObject(directory).findCompletedSales("truck-1");
+        assertEquals(1, reloaded.size());
+        assertEquals(3750, reloaded.get(0).totalCents());
+        assertEquals(at, reloaded.get(0).getCompletedAt());
+        assertEquals(1, dao.findCompletedSales("truck-2").size());
+    }
+
+    @Test
+    void saleCannotTakeAnotherTrucksId() {
+        final JsonCompletedSalesDataAccessObject dao = new JsonCompletedSalesDataAccessObject(directory);
+        final Instant at = Instant.parse("2026-12-06T18:15:00Z");
+        dao.saveSale(new CompletedSale("o1", "truck-1", at, List.of(
+                new SaleLine("pop", "Pop", 250, 1))));
+        assertThrows(DataAccessException.class,
+                () -> dao.saveSale(new CompletedSale("o1", "truck-2", at, List.of(
+                        new SaleLine("pop", "Pop", 250, 1)))));
+        assertEquals(1, dao.findCompletedSales("truck-1").size());
     }
 }
