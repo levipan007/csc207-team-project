@@ -25,6 +25,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -199,6 +200,17 @@ class MenuViewTest {
             assertEquals("Description", description.getAccessibleContext().getAccessibleName());
             assertTrue(hasLabelFor(h.view, "Description", description));
             assertEquals(44, find(h.view, "menu.message").getHeight());
+
+            JSplitPane split = (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, editor);
+            split.setDividerLocation(split.getMaximumDividerLocation());
+            layout(h.view);
+            for (String action : Arrays.asList("menu.chooseImage", "menu.clearImage")) {
+                JButton imageButton = button(h.view, action);
+                Rectangle bounds = new Rectangle(imageButton.getSize());
+                assertFalse(bounds.isEmpty());
+                imageButton.scrollRectToVisible(bounds);
+                assertEquals(bounds, imageButton.getVisibleRect(), action + " should be fully reachable by scrolling");
+            }
         });
     }
 
