@@ -63,6 +63,7 @@ public final class JsonOrderDataAccessObject implements OrderDataAccess {
     }
 
     /** The truck's order with this ID; empty if there is none or it belongs to another truck. */
+    @Override
     public Optional<Order> findOrder(String truckId, String orderId) {
         synchronized (lock) {
             final Order order = readOrders().get(orderId);

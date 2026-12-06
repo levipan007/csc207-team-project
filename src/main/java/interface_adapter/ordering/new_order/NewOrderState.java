@@ -23,6 +23,11 @@ public final class NewOrderState {
         error = false;
     }
 
+    /** An edited order was saved: clear the cart and leave edit mode, like after placing one. */
+    public void edited(int orderNumber, String text) {
+        placed(orderNumber, text);
+    }
+
     public void fail(String text) {
         message = text;
         error = true;

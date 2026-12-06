@@ -5,6 +5,7 @@ import use_case.menu_management.archive_menu_item.ArchiveMenuItemDataAccessInter
 import use_case.menu_management.change_availability.ChangeAvailabilityDataAccessInterface;
 import use_case.menu_management.edit_menu_item.EditMenuItemDataAccessInterface;
 import use_case.menu_management.view_menu.ViewMenuDataAccessInterface;
+import use_case.ordering.edit_order.EditOrderMenuDataAccessInterface;
 import use_case.ordering.place_order.PlaceOrderMenuDataAccessInterface;
 
 /**
@@ -13,5 +14,5 @@ import use_case.ordering.place_order.PlaceOrderMenuDataAccessInterface;
  */
 public interface MenuDataAccess extends AddMenuItemDataAccessInterface, EditMenuItemDataAccessInterface,
         ArchiveMenuItemDataAccessInterface, ChangeAvailabilityDataAccessInterface, ViewMenuDataAccessInterface,
-        PlaceOrderMenuDataAccessInterface {
+        PlaceOrderMenuDataAccessInterface, EditOrderMenuDataAccessInterface {
 }

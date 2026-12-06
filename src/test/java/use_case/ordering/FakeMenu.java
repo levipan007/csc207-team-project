@@ -1,13 +1,15 @@
 package use_case.ordering;
 
 import entity.MenuItem;
+import use_case.ordering.edit_order.EditOrderMenuDataAccessInterface;
 import use_case.ordering.place_order.PlaceOrderMenuDataAccessInterface;
 import use_case.shared.DataAccessException;
 import java.util.HashMap;
 import java.util.Map;
 
 /** Menu storage for the ordering tests. */
-public final class FakeMenu implements PlaceOrderMenuDataAccessInterface {
+public final class FakeMenu implements PlaceOrderMenuDataAccessInterface,
+        EditOrderMenuDataAccessInterface {
     private final Map<String, MenuItem> items = new HashMap<>();
     private boolean failReads;
 
