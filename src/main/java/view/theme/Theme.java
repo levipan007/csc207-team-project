@@ -2,8 +2,11 @@ package view.theme;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontFormatException;
 import java.awt.GraphicsEnvironment;
 import java.awt.font.TextAttribute;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -47,12 +50,18 @@ public final class Theme {
     private static final List<String> FAMILIES = Arrays.asList(
             "Host Grotesk", "Inter", "Helvetica Neue", "Segoe UI", "SansSerif");
     private static final String FAMILY = pickFamily();
+    /** Host Grotesk, bundled in resources/fonts, by weight; empty if the files can't be read. */
+    private static final Map<Integer, Font> BUNDLED = loadBundled();
 
     private Theme() {
     }
 
     /** Figma weights: 400 regular, 500 medium, 600 semibold, 700 bold. */
     public static Font font(int weight, float size) {
+        final Font bundled = BUNDLED.get(weight >= 700 ? 700 : weight >= 600 ? 600 : weight >= 500 ? 500 : 400);
+        if (bundled != null) {
+            return bundled.deriveFont(size);
+        }
         final Map<TextAttribute, Object> attributes = new HashMap<>();
         attributes.put(TextAttribute.FAMILY, FAMILY);
         attributes.put(TextAttribute.SIZE, size);
@@ -81,6 +90,39 @@ public final class Theme {
             return TextAttribute.WEIGHT_MEDIUM;
         }
         return TextAttribute.WEIGHT_REGULAR;
+    }
+
+    /**
+     * Loads one file per weight, so every machine shows the same font whether or not
+     * it is installed. Each weight is its own file because Java can't pick weights
+     * out of a variable font.
+     */
+    private static Map<Integer, Font> loadBundled() {
+        final Map<Integer, Font> fonts = new HashMap<>();
+        for (int weight : new int[] {400, 500, 600, 700}) {
+            try (InputStream file = Theme.class.getResourceAsStream("/fonts/host-grotesk-" + weight + ".ttf")) {
+                if (file == null) {
+                    return new HashMap<>();
+                }
+                final Font font = Font.createFont(Font.TRUETYPE_FONT, file);
+                registerQuietly(font);
+                fonts.put(weight, font);
+            }
+            catch (IOException | FontFormatException exception) {
+                return new HashMap<>();
+            }
+        }
+        return fonts;
+    }
+
+    /** Also lets text that names the family (e.g. HTML labels) find it; optional. */
+    private static void registerQuietly(Font font) {
+        try {
+            GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+        }
+        catch (RuntimeException ignored) {
+            // Headless or restricted: the Font objects still work without registering.
+        }
     }
 
     private static String pickFamily() {
