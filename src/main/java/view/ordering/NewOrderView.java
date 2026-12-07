@@ -19,6 +19,7 @@ import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.FocusAdapter;
@@ -26,6 +27,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -77,6 +79,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
     private final Map<String, String> notes = new LinkedHashMap<>();
     private final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JPanel grid = new ScrollablePanel(new ResponsiveGridLayout(160, 16, 0));
+    private final MenuImages images = new MenuImages(grid::repaint);
     private final JPanel lines = new ScrollablePanel(null);
     private final JLabel orderTitle = new JLabel();
     private final JLabel message = new JLabel(" ");
@@ -168,7 +171,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         final List<String> keys = new ArrayList<>();
         for (MenuOption option : values) {
             keys.add(option.getId() + "|" + option.getName() + "|" + option.getPriceCents() + "|"
-                    + option.getCategory() + "|" + option.isAvailable());
+                    + option.getCategory() + "|" + option.isAvailable() + "|" + option.getImageReference());
         }
         return keys;
     }
@@ -500,7 +503,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
             if (stepper != null) {
                 add(stepper);
             }
-            card = new MenuCard(option, quantity > 0);
+            card = new MenuCard(option, quantity > 0, images);
             add(card);
             if (option.isAvailable()) {
                 card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -527,15 +530,17 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         }
     }
 
-    /** Card/Menu item in its Default, Sold out and In order states. */
+    /** Card/Menu item in its Default, Sold out and In order states, with the item's picture on top. */
     private static final class MenuCard extends JPanel {
         private static final int IMAGE_HEIGHT = 104;
         private final MenuOption option;
         private final boolean inOrder;
+        private final MenuImages images;
 
-        MenuCard(MenuOption option, boolean inOrder) {
+        MenuCard(MenuOption option, boolean inOrder, MenuImages images) {
             this.option = option;
             this.inOrder = inOrder;
+            this.images = images;
             setOpaque(false);
             getAccessibleContext().setAccessibleName(option.getName());
         }
@@ -558,6 +563,18 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
             g.clip(shape);
             g.setColor(Theme.BG_PLACEHOLDER);
             g.fillRect(0, 0, w, IMAGE_HEIGHT);
+            final BufferedImage picture = images.get(option.getImageReference());
+            if (picture != null) {
+                // Cover the image area: scale to fill it, then crop the overflow evenly.
+                final double scale = Math.max((double) w / picture.getWidth(),
+                        (double) IMAGE_HEIGHT / picture.getHeight());
+                final int drawWidth = (int) Math.ceil(picture.getWidth() * scale);
+                final int drawHeight = (int) Math.ceil(picture.getHeight() * scale);
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.clip(new Rectangle(0, 0, w, IMAGE_HEIGHT));
+                g.drawImage(picture, (w - drawWidth) / 2, (IMAGE_HEIGHT - drawHeight) / 2, drawWidth, drawHeight,
+                        null);
+            }
             g.setClip(oldClip);
 
             g.setFont(Theme.semibold(14));

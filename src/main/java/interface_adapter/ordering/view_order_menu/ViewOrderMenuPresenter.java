@@ -23,7 +23,7 @@ public final class ViewOrderMenuPresenter implements ViewOrderMenuOutputBoundary
         final List<MenuOption> options = new ArrayList<>();
         for (OrderMenuItemData item : outputData.getItems()) {
             options.add(new MenuOption(item.getId(), item.getName(), item.getPriceCents(), item.getCategory(),
-                    item.isAvailable()));
+                    item.isAvailable(), item.getImageReference()));
         }
         final NewOrderState state = viewModel.getState();
         state.setOptions(options);
