@@ -171,7 +171,9 @@ time zone, so a sale late on Sunday evening counts for Sunday, not Monday.
 Analytics read the logged-in truck's completed sales only, so cancelled or
 unfinished orders never count. Each sort is its own class behind one interface
 (the Strategy pattern), so a new ranking can be added without changing the use
-case.
+case. Every sort extends `TieBreakingSort` (the Template Method pattern): its final
+`compare` always checks the main number, then the second number, then the item ID,
+and each sort only supplies its two numbers, so no sort can skip the tie-break.
 
 ## Clean Architecture
 
