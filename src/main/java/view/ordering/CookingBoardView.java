@@ -68,6 +68,8 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
     private final List<TicketTimer> timers = new ArrayList<>();
     private final Timer ticker = new Timer(1000, event -> refreshTimers());
     private Overlay details;
+    /** Updates the open order's elapsed time; null when no order is open. */
+    private Runnable detailsTick;
 
     /**
      * @param editOrder          opens a ticket's order for editing
@@ -315,6 +317,7 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         status.setForeground(Theme.TEXT_SECONDARY);
         heading.add(number, BorderLayout.WEST);
         heading.add(status, BorderLayout.EAST);
+        detailsTick = () -> status.setText(LANES[lane][1] + " · " + elapsed(row));
         top.add(heading, BorderLayout.NORTH);
         top.add(divider(), BorderLayout.SOUTH);
         panel.add(top, BorderLayout.NORTH);
@@ -424,6 +427,7 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
             details.close();
             details = null;
         }
+        detailsTick = null;
     }
 
     private static JComponent divider() {
@@ -437,6 +441,9 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
     public void refreshTimers() {
         for (TicketTimer timer : timers) {
             timer.update();
+        }
+        if (detailsTick != null) {
+            detailsTick.run();
         }
     }
 

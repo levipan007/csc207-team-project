@@ -249,10 +249,14 @@ class OrderingFlowTest {
             moving.advance(Duration.ofMinutes(2));
             board.refreshTimers();
             assertTimer("10:00", "very-late");
+            openTicket(1);
+            moving.advance(Duration.ofSeconds(5));
+            board.refreshTimers();
+            assertEquals("New · 10:05", label(root, "cooking.details.status"), "the open order ticks too");
 
             button(cooking, "cooking.action.1").doClick();
             button(cooking, "cooking.action.1").doClick();
-            assertTimer("10:00", "neutral");
+            assertTimer("10:05", "neutral");
         });
     }
 

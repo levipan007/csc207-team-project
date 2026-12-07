@@ -116,8 +116,7 @@ public final class AppShell extends JPanel {
         final RoundedPanel trigger = new RoundedPanel(new FlowLayout(FlowLayout.LEFT, 8, 0), Theme.BG_SURFACE,
                 Theme.BORDER_DEFAULT, Theme.RADIUS_FULL);
         trigger.setName("shell.profile");
-        trigger.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 2));
-        trigger.add(new Avatar());
+        trigger.setBorder(BorderFactory.createEmptyBorder(4, 14, 4, 4));
         truckNameLabel.setName("shell.truckName");
         truckNameLabel.setText(truckName);
         truckNameLabel.setFont(Theme.medium(13));
@@ -164,19 +163,27 @@ public final class AppShell extends JPanel {
                 }));
             }
         }
+        // Everything in the column must share one alignment. A panel is centred by
+        // default, and mixing that with the left-aligned items pushes them right.
         final JPanel divider = new JPanel();
         divider.setBackground(Theme.BORDER_DEFAULT);
+        divider.setAlignmentX(Component.LEFT_ALIGNMENT);
         divider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        divider.setPreferredSize(new Dimension(202, 1));
-        card.add(Box.createVerticalStrut(2));
+        divider.setPreferredSize(new Dimension(1, 1));
+        card.add(leftAligned(Box.createVerticalStrut(4)));
         card.add(divider);
-        card.add(Box.createVerticalStrut(2));
+        card.add(leftAligned(Box.createVerticalStrut(4)));
         card.add(menuItem("Log out", Theme.TEXT_DANGER, () -> {
             closeProfileMenu();
             logOut.run();
         }));
         card.setName("shell.menu");
         return card;
+    }
+
+    private static Component leftAligned(Component component) {
+        ((JComponent) component).setAlignmentX(Component.LEFT_ALIGNMENT);
+        return component;
     }
 
     private static JComponent menuItem(String text, Color color, Runnable action) {
@@ -272,21 +279,6 @@ public final class AppShell extends JPanel {
                 graphics.setColor(Theme.BORDER_ACCENT);
                 graphics.fillRect(0, getHeight() - 2, getWidth(), 2);
             }
-        }
-    }
-
-    private static final class Avatar extends JComponent {
-        Avatar() {
-            setPreferredSize(new Dimension(28, 28));
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            final Graphics2D g = (Graphics2D) graphics.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(Theme.BG_PLACEHOLDER);
-            g.fillOval(0, 0, 28, 28);
-            g.dispose();
         }
     }
 
