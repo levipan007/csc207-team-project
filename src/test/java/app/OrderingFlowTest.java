@@ -20,6 +20,7 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,6 +94,58 @@ class OrderingFlowTest {
         assertEquals(2750, sales.get(0).totalCents());
         assertEquals(3, sales.get(0).totalUnits());
         assertTrue(new JsonOrderDataAccessObject(directory).findOpenOrders("truck-1").isEmpty());
+    }
+
+    @Test
+    void aNoteTypedInTheCartIsSavedAndShownOnTheTicket() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Burger");
+            tapCard("Pop");
+            button(newOrder, "order.addNote.Burger").doClick();
+            final JTextField note = find(newOrder, "order.note.Burger", JTextField.class);
+            assertNotNull(note);
+            note.setText("  No onions ");
+            note.postActionEvent();
+            assertEquals("Edit note", button(newOrder, "order.addNote.Burger").getText());
+            assertTrue(hasText(newOrder, "No onions"));
+
+            // Clearing a note removes it.
+            button(newOrder, "order.addNote.Pop").doClick();
+            final JTextField popNote = find(newOrder, "order.note.Pop", JTextField.class);
+            popNote.setText("Extra ice");
+            popNote.postActionEvent();
+            button(newOrder, "order.addNote.Pop").doClick();
+            final JTextField cleared = find(newOrder, "order.note.Pop", JTextField.class);
+            cleared.setText(" ");
+            cleared.postActionEvent();
+            assertEquals("Add note", button(newOrder, "order.addNote.Pop").getText());
+
+            button(newOrder, "order.place").doClick();
+            assertTrue(hasText(cooking, "No onions"), "the cook sees the note");
+
+            button(cooking, "cooking.edit.1").doClick();
+            assertEquals("Edit note", button(newOrder, "order.addNote.Burger").getText(),
+                    "editing the order keeps its note");
+        });
+        final Order saved = new JsonOrderDataAccessObject(directory).findOpenOrders("truck-1").get(0);
+        assertEquals("No onions", saved.getItems().get(0).getNote());
+        assertEquals("", saved.getItems().get(1).getNote());
+    }
+
+    @Test
+    void emptyLanesSayWhatGoesThere() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            assertEquals("New orders show up here.", label(cooking, "cooking.empty.New"));
+            assertNotNull(find(cooking, "cooking.empty.Ready", JLabel.class));
+
+            tapCard("Burger");
+            button(newOrder, "order.place").doClick();
+
+            assertNull(find(cooking, "cooking.empty.New", JLabel.class));
+            assertNotNull(find(cooking, "cooking.empty.In progress", JLabel.class));
+        });
     }
 
     @Test
@@ -242,6 +295,18 @@ class OrderingFlowTest {
         assertNotNull(button, name);
         assertTrue(button.isEnabled(), name + " is disabled");
         return button;
+    }
+
+    private static boolean hasText(Container root, String text) {
+        for (Component component : root.getComponents()) {
+            if (component instanceof JLabel && text.equals(((JLabel) component).getText())) {
+                return true;
+            }
+            if (component instanceof Container && hasText((Container) component, text)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String label(Container root, String name) {

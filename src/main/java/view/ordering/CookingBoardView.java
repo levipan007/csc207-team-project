@@ -39,9 +39,9 @@ import view.theme.Theme;
  */
 public final class CookingBoardView extends JPanel implements OrderBoardViewModelListener {
     private static final String[][] LANES = {
-        {"PLACED", "New", "Start cooking"},
-        {"IN_PROGRESS", "In progress", "Mark ready"},
-        {"READY", "Ready", "Hand over"},
+        {"PLACED", "New", "Start cooking", "New orders show up here."},
+        {"IN_PROGRESS", "In progress", "Mark ready", "Start cooking an order to move it here."},
+        {"READY", "Ready", "Hand over", "Ready orders wait here until they're handed over."},
     };
 
     private final OrderBoardViewModel viewModel;
@@ -126,6 +126,9 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
                     count++;
                 }
             }
+            if (count == 0) {
+                body.add(emptyLane(index));
+            }
             laneCounts[index].setText(String.valueOf(count));
             body.revalidate();
             body.repaint();
@@ -156,6 +159,16 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         laneBodies[index] = body;
         lane.add(ScrollablePanel.scroll(body), BorderLayout.CENTER);
         return lane;
+    }
+
+    private static JComponent emptyLane(int index) {
+        final JLabel empty = new JLabel(LANES[index][3]);
+        empty.setName("cooking.empty." + LANES[index][1]);
+        empty.setFont(Theme.medium(14));
+        empty.setForeground(Theme.TEXT_SECONDARY);
+        empty.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 4));
+        empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return empty;
     }
 
     /** Card/Ticket: order number, elapsed time, item lines and the next action. */
