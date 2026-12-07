@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import use_case.shared.DataAccessException;
- 
-/** An item in an analysis ranking. */
+
+/** Ranks a truck's menu items by their sales over a period, sorted the way the owner chose. */
 public final class RankItemInteractor implements RankItemInputBoundary {
     private final RankItemDataAccessInterface dataAccess;
     private final RankItemOutputBoundary presenter;
@@ -27,34 +27,35 @@ public final class RankItemInteractor implements RankItemInputBoundary {
 
     @Override
     public void execute(RankItemInputData inputData) {
-        String timePeriod = inputData.getTimePeriod();
+        String truckId = inputData.getTruckId();
         SortRanking sorting = inputData.getSorting();
-        Period period;
-        try {
-            period = Period.parse(timePeriod);
+        Period period = parsePeriod(inputData.getTimePeriod());
+        // The current UI always sends a logged-in truck, a period from the dropdown and a sort
+        // from the factory. These checks make any other bad request fail cleanly instead of crashing.
+        if (truckId == null || truckId.trim().isEmpty()) {
+            presenter.prepareFailView("Log in to a truck to rank its items.");
+            return;
         }
-        catch (DateTimeParseException exception) {
-            // The current UI never reaches this: the dropdown only sends valid period codes.
-            // It is here in case the way the input is chosen changes later (another view,
-            // a typed-in period, a different controller), so a bad period fails cleanly.
+        if (period == null) {
             presenter.prepareFailView("Choose a valid time period.");
             return;
         }
+        if (sorting == null) {
+            presenter.prepareFailView("Choose how to sort the items.");
+            return;
+        }
 
-
-
+        // This period runs from (now - period) up to now. Trending also needs the period of the
+        // same length just before it; the other sorts only look at this period.
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startDate = now.minus(period);
-        // The period of the same length just before this one, for the trending sort.
-        LocalDateTime previousStartDate = startDate.minus(period);
         List<CompletedSale> sales;
-        List<CompletedSale> previousSales;
-
-
+        List<CompletedSale> previousSales = Collections.emptyList();
         try {
-            sales = dataAccess.getSalesData(inputData.getTruckId(), startDate, now);
-            previousSales = dataAccess.getSalesData(inputData.getTruckId(),
-                    previousStartDate, startDate); //PreviousStartDate is for the trend sorting
+            sales = dataAccess.getSalesData(truckId, startDate, now);
+            if (sorting.usesPreviousPeriod()) {
+                previousSales = dataAccess.getSalesData(truckId, startDate.minus(period), startDate);
+            }
         }
         catch (DataAccessException exception) {
             // The sales could not be loaded (file unreadable, Supabase unreachable, ...).
@@ -71,55 +72,70 @@ public final class RankItemInteractor implements RankItemInputBoundary {
             }
         }
         else if (sales.isEmpty()) {
-            // The other sorts only look at this period: nothing sold means an empty ranking.
-            // That is a valid result, not a failure, so the screen clears its old rows.
-            // (Returning here also stops items sold only last period from showing with 0 units.)
+            // Nothing sold this period means an empty ranking: a valid result, not a failure,
+            // so the screen clears its old rows.
             presenter.prepareSuccessView(new RankItemOutputData(Collections.emptyList()));
             return;
         }
 
-        // Add up every sale line, per item ID, separately for each period.
+        List<ItemSalesTotal> itemTotals;
+        try {
+            itemTotals = addUpPerItem(sales, previousSales);
+        }
+        catch (ArithmeticException exception) {
+            // A total went past what a number can hold, so it can't be shown correctly.
+            presenter.prepareFailView("The sales totals are too large to show.");
+            return;
+        }
+
+        // Sort with whichever strategy the user picked. sort() reorders this same list.
+        itemTotals.sort(sorting);
+        presenter.prepareSuccessView(new RankItemOutputData(itemTotals));
+    }
+
+    /** The period, or null if it is missing or isn't a positive ISO-8601 period such as P7D. */
+    private static Period parsePeriod(String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            Period period = Period.parse(text);
+            if (period.isZero() || period.isNegative()) {
+                return null;
+            }
+            return period;
+        }
+        catch (DateTimeParseException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * One total per item sold this period or (for trending) last period. An item that sold only
+     * last period gets 0 units now, so trending can show it dropping. previousSales is empty for
+     * the other sorts, so they only ever list items sold this period.
+     */
+    private static List<ItemSalesTotal> addUpPerItem(List<CompletedSale> sales, List<CompletedSale> previousSales) {
         Map<String, Integer> units = new HashMap<>();
         Map<String, Long> revenue = new HashMap<>();
         Map<String, Integer> previousUnits = new HashMap<>();
-        Map<String, Long> previousRevenue = new HashMap<>();
         Map<String, String> names = new HashMap<>();
         Map<String, Instant> nameTimes = new HashMap<>();
         addUp(sales, units, revenue, names, nameTimes);
-        addUp(previousSales, previousUnits, previousRevenue, names, nameTimes);
+        // Last period's revenue isn't shown, so it goes into a map that is thrown away.
+        addUp(previousSales, previousUnits, new HashMap<>(), names, nameTimes);
 
-        // One total per item sold this period. Only trending also includes items that sold
-        // just last period (with 0 units now), so it can show them dropping. The other sorts
-        // rank this period alone, so last period's items must not appear with 0 sold.
         Set<String> itemIds = new HashSet<>(units.keySet());
-        if (sorting.usesPreviousPeriod()) {
-            itemIds.addAll(previousUnits.keySet());
-        }
+        itemIds.addAll(previousUnits.keySet());
         List<ItemSalesTotal> itemTotals = new ArrayList<>();
-
         for (String itemId : itemIds) {
             itemTotals.add(new ItemSalesTotal(itemId, names.get(itemId),
                     units.getOrDefault(itemId, 0),
                     revenue.getOrDefault(itemId, 0L),
                     previousUnits.getOrDefault(itemId, 0)));
         }
-
-        // Sort with whichever strategy the user picked. sort() reorders this same list.
-        itemTotals.sort(sorting);
-
-        // Wrap the ranking in output data and hand it to the presenter.
-        presenter.prepareSuccessView(new RankItemOutputData(itemTotals));
+        return itemTotals;
     }
-
-
-
-
-
-
-
-
-
-
 
     /**
      * Adds every line of these sales into the per-item unit and revenue totals, and keeps

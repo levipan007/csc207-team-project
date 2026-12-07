@@ -171,6 +171,86 @@ class RankItemInteractorTest {
     }
 
     @Test
+    void zeroNegativeOrMissingPeriodsAreRejectedWithoutLoadingSales() {
+        for (String badPeriod : new String[] {null, "P0D", "-P7D", "P1M-1D"}) {
+            int[] daoCalls = {0};
+            RecordingPresenter presenter = new RecordingPresenter();
+
+            new RankItemInteractor((truckId, start, end) -> {
+                daoCalls[0]++;
+                return oneTacoSale();
+            }, presenter).execute(new RankItemInputData("truck-1", badPeriod, new SortByUnits()));
+
+            assertEquals("Choose a valid time period.", presenter.error, "period " + badPeriod);
+            assertEquals(0, presenter.successCalls, "period " + badPeriod);
+            assertEquals(0, daoCalls[0], "period " + badPeriod);
+        }
+    }
+
+    @Test
+    void missingOrBlankTruckIsRejectedWithoutLoadingSales() {
+        for (String badTruck : new String[] {null, "", "   "}) {
+            int[] daoCalls = {0};
+            RecordingPresenter presenter = new RecordingPresenter();
+
+            new RankItemInteractor((truckId, start, end) -> {
+                daoCalls[0]++;
+                return oneTacoSale();
+            }, presenter).execute(new RankItemInputData(badTruck, "P7D", new SortByUnits()));
+
+            assertEquals("Log in to a truck to rank its items.", presenter.error);
+            assertEquals(0, daoCalls[0]);
+        }
+    }
+
+    @Test
+    void missingSortIsRejectedWithoutLoadingSales() {
+        int[] daoCalls = {0};
+        RecordingPresenter presenter = new RecordingPresenter();
+
+        new RankItemInteractor((truckId, start, end) -> {
+            daoCalls[0]++;
+            return oneTacoSale();
+        }, presenter).execute(new RankItemInputData("truck-1", "P7D", null));
+
+        assertEquals("Choose how to sort the items.", presenter.error);
+        assertEquals(0, daoCalls[0]);
+    }
+
+    @Test
+    void totalsTooLargeToHoldGiveAFailViewInsteadOfCrashing() {
+        // Two lines whose units add up past the largest int. SaleLine allows each one.
+        List<CompletedSale> huge = List.of(new CompletedSale("sale-1", "truck-1", Instant.now(),
+                List.of(new SaleLine("pop", "Pop", 0, Integer.MAX_VALUE), new SaleLine("pop", "Pop", 0, 1))));
+        RecordingPresenter presenter = new RecordingPresenter();
+
+        new RankItemInteractor((truckId, start, end) -> huge, presenter).execute(input(new SortByUnits()));
+
+        assertEquals(0, presenter.successCalls);
+        assertEquals("The sales totals are too large to show.", presenter.error);
+    }
+
+    @Test
+    void nonTrendingSortsOnlyLoadThisPeriod() {
+        // Units, revenue and least sold never use last period, so they don't ask for it
+        // (and can't fail because of it).
+        for (SortRanking sorting : new SortRanking[] {new SortByUnits(), new SortByRevenue(), new SortByLeastSold()}) {
+            List<LocalDateTime> ends = new ArrayList<>();
+            RecordingPresenter presenter = new RecordingPresenter();
+            LocalDateTime before = LocalDateTime.now();
+
+            new RankItemInteractor((truckId, start, end) -> {
+                ends.add(end);
+                return oneTacoSale();
+            }, presenter).execute(input(sorting));
+
+            assertEquals(1, ends.size());
+            assertFalse(ends.get(0).isBefore(before));
+            assertEquals(1, presenter.successCalls);
+        }
+    }
+
+    @Test
     void validPeriodAsksForThisPeriodThenThePeriodBefore() {
         // A fake DAO that records the truck and dates of every request.
         List<String> truckIds = new ArrayList<>();
@@ -184,8 +264,9 @@ class RankItemInteractorTest {
         };
         RecordingPresenter presenter = new RecordingPresenter();
 
+        // Trending is the sort that compares with the period before, so it asks for both.
         LocalDateTime before = LocalDateTime.now();
-        new RankItemInteractor(recordingDatabase, presenter).execute(input(new SortByUnits()));
+        new RankItemInteractor(recordingDatabase, presenter).execute(input(new SortByTrending()));
         LocalDateTime after = LocalDateTime.now();
 
         assertEquals(1, presenter.successCalls);
