@@ -116,14 +116,11 @@ public final class RankItemInteractor implements RankItemInputBoundary {
      * the other sorts, so they only ever list items sold this period.
      */
     private static List<ItemSalesTotal> addUpPerItem(List<CompletedSale> sales, List<CompletedSale> previousSales) {
-        Map<String, Integer> units = new HashMap<>();
-        Map<String, Long> revenue = new HashMap<>();
-        Map<String, Integer> previousUnits = new HashMap<>();
-        Map<String, String> names = new HashMap<>();
-        Map<String, Instant> nameTimes = new HashMap<>();
-        addUp(sales, units, revenue, names, nameTimes);
-        // Last period's revenue isn't shown, so it goes into a map that is thrown away.
-        addUp(previousSales, previousUnits, new HashMap<>(), names, nameTimes);
+        // Each helper does one job and returns its result, e.g. units = {taco=5}, revenue = {taco=2500}.
+        Map<String, Integer> units = unitsPerItem(sales);
+        Map<String, Long> revenue = revenuePerItem(sales);
+        Map<String, Integer> previousUnits = unitsPerItem(previousSales);
+        Map<String, String> names = newestNames(sales, previousSales);
 
         Set<String> itemIds = new HashSet<>(units.keySet());
         itemIds.addAll(previousUnits.keySet());
@@ -139,24 +136,44 @@ public final class RankItemInteractor implements RankItemInputBoundary {
         return itemTotals;
     }
 
-    /**
-     * Adds every line of these sales into the per-item unit and revenue totals, and keeps
-     * each item's name from its most recent sale (an item may have been renamed).
-     */
-    private static void addUp(List<CompletedSale> sales, Map<String, Integer> units, Map<String, Long> revenue,
-                              Map<String, String> names, Map<String, Instant> nameTimes) {
+    /** Units sold per item ID across these sales. addExact makes a total too large throw instead of wrapping. */
+    private static Map<String, Integer> unitsPerItem(List<CompletedSale> sales) {
+        Map<String, Integer> units = new HashMap<>();
         for (CompletedSale sale : sales) {
+            for (SaleLine line : sale.getLines()) {
+                units.merge(line.getItemId(), line.getQuantity(), Math::addExact);
+            }
+        }
+        return units;
+    }
+
+    /** Revenue in cents per item ID across these sales. */
+    private static Map<String, Long> revenuePerItem(List<CompletedSale> sales) {
+        Map<String, Long> revenue = new HashMap<>();
+        for (CompletedSale sale : sales) {
+            for (SaleLine line : sale.getLines()) {
+                revenue.merge(line.getItemId(), line.getLineTotalCents(), Math::addExact);
+            }
+        }
+        return revenue;
+    }
+
+    /** Each item's name from its most recent sale in either period (an item may have been renamed). */
+    private static Map<String, String> newestNames(List<CompletedSale> sales, List<CompletedSale> previousSales) {
+        List<CompletedSale> allSales = new ArrayList<>(previousSales);
+        allSales.addAll(sales);
+        Map<String, String> names = new HashMap<>();
+        Map<String, Instant> nameTimes = new HashMap<>();
+        for (CompletedSale sale : allSales) {
             Instant completedAt = sale.getCompletedAt();
             for (SaleLine line : sale.getLines()) {
-                String itemId = line.getItemId();
-                units.merge(itemId, line.getQuantity(), Math::addExact);
-                revenue.merge(itemId, line.getLineTotalCents(), Math::addExact);
-                Instant nameTime = nameTimes.get(itemId);
+                Instant nameTime = nameTimes.get(line.getItemId());
                 if (nameTime == null || !completedAt.isBefore(nameTime)) {
-                    names.put(itemId, line.getNameAtPurchase());
-                    nameTimes.put(itemId, completedAt);
+                    names.put(line.getItemId(), line.getNameAtPurchase());
+                    nameTimes.put(line.getItemId(), completedAt);
                 }
             }
         }
+        return names;
     }
 }
