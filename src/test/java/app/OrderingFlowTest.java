@@ -18,8 +18,11 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -43,6 +46,8 @@ class OrderingFlowTest {
     private final List<Integer> announced = new ArrayList<>();
     private final List<String> cancelAsked = new ArrayList<>();
     private JTabbedPane tabs;
+    private JRootPane root;
+    private Predicate<String> confirmation = label -> cancelAsked.add(label);
     private Container newOrder;
     private Container cooking;
 
@@ -82,7 +87,10 @@ class OrderingFlowTest {
             button(cooking, "cooking.action.1").doClick();
             assertEquals(List.of(1), announced);
             assertEquals("Hand over", button(cooking, "cooking.action.1").getText());
-            assertNull(find(cooking, "cooking.edit.1", JButton.class), "ready orders can't be edited");
+            openTicket(1);
+            assertNull(find(root, "cooking.edit.1", JButton.class), "ready orders can't be edited");
+            button(root, "cooking.close.1").doClick();
+            assertNull(find(root, "cooking.details.1", Container.class));
 
             button(cooking, "cooking.action.1").doClick();
             assertNull(find(cooking, "cooking.action.1", JButton.class));
@@ -125,7 +133,8 @@ class OrderingFlowTest {
             button(newOrder, "order.place").doClick();
             assertTrue(hasText(cooking, "No onions"), "the cook sees the note");
 
-            button(cooking, "cooking.edit.1").doClick();
+            openTicket(1);
+            button(root, "cooking.edit.1").doClick();
             assertEquals("Edit note", button(newOrder, "order.addNote.Burger").getText(),
                     "editing the order keeps its note");
         });
@@ -168,6 +177,55 @@ class OrderingFlowTest {
     }
 
     @Test
+    void clickingATicketShowsTheReceiptAndAsksBeforeCancelling() throws Exception {
+        confirmation = null;
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Burger");
+            tapCard("Burger");
+            tapCard("Pop");
+            button(newOrder, "order.place").doClick();
+            assertNull(find(cooking, "cooking.edit.1", JButton.class), "Edit and Cancel are not on the ticket");
+
+            openTicket(1);
+            assertNotNull(find(root, "cooking.details.1", Container.class));
+            assertEquals("$27.50", label(root, "cooking.details.total"));
+            assertTrue(hasText(root, "$25.00"), "each line shows its price");
+            assertEquals("New · 0 min", label(root, "cooking.details.status"));
+
+            button(root, "cooking.cancel.1").doClick();
+            button(root, "cooking.keep.1").doClick();
+            assertNotNull(find(root, "cooking.action.1", JButton.class), "keeping the order changes nothing");
+
+            button(root, "cooking.cancel.1").doClick();
+            button(root, "cooking.confirmCancel.1").doClick();
+            assertNull(find(root, "cooking.details.1", Container.class));
+            assertNull(find(cooking, "cooking.action.1", JButton.class));
+            assertEquals("Order #1 cancelled.", label(cooking, "cooking.message"));
+        });
+    }
+
+    @Test
+    void theProfileMenuOpensInTheWindowAndSwitchesScreens() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tabs.addTab("Settings", new JPanel());
+            final view.shell.AppShell shell = new view.shell.AppShell(tabs, "Taco Truck", "New order", () -> { });
+            root.getContentPane().removeAll();
+            root.getContentPane().add(shell);
+            layout(root);
+
+            press(find(root, "shell.profile", Container.class));
+            final Container menuCard = find(root, "shell.menu", Container.class);
+            assertNotNull(menuCard, "the menu opens inside the window");
+            release(find(root, "shell.menu.Settings", Container.class));
+
+            assertEquals("Settings", tabs.getTitleAt(tabs.getSelectedIndex()));
+            assertNull(find(root, "shell.menu", Container.class), "choosing a screen closes the menu");
+        });
+    }
+
+    @Test
     void emptyLanesSayWhatGoesThere() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             build();
@@ -190,7 +248,8 @@ class OrderingFlowTest {
             button(newOrder, "order.place").doClick();
             tabs.setSelectedIndex(1);
 
-            button(cooking, "cooking.edit.1").doClick();
+            openTicket(1);
+            button(root, "cooking.edit.1").doClick();
 
             assertEquals(newOrder, tabs.getSelectedComponent());
             assertEquals("Edit order #1", label(newOrder, "order.title"));
@@ -214,9 +273,11 @@ class OrderingFlowTest {
             tapCard("Pop");
             button(newOrder, "order.place").doClick();
 
-            button(cooking, "cooking.cancel.1").doClick();
+            openTicket(1);
+            button(root, "cooking.cancel.1").doClick();
 
             assertEquals(List.of("order #1"), cancelAsked);
+            assertNull(find(root, "cooking.details.1", Container.class), "the order closes after cancelling");
             assertNull(find(cooking, "cooking.action.1", JButton.class));
             assertEquals("Order #1 cancelled.", label(cooking, "cooking.message"));
         });
@@ -314,10 +375,34 @@ class OrderingFlowTest {
         final AppContext context = new AppContext(directory, session, menu,
                 new JsonCompletedSalesDataAccessObject(directory));
         tabs = new JTabbedPane();
-        new OrderingModule(context, label -> cancelAsked.add(label), CLOCK, announced::add, loads, screen)
-                .addTabs(tabs);
+        new OrderingModule(context, confirmation, CLOCK, announced::add, loads, screen).addTabs(tabs);
+        // A root pane, as in a window, so the order details can open over the board.
+        root = new JRootPane();
+        root.getContentPane().add(tabs);
+        root.setSize(1180, 750);
         newOrder = (Container) tabs.getComponentAt(tabs.indexOfTab("New order"));
         cooking = (Container) tabs.getComponentAt(tabs.indexOfTab("Cooking"));
+    }
+
+    /** Clicks a ticket on the board, which opens the order over it. */
+    private void openTicket(int number) {
+        layout(root);
+        release(find(cooking, "cooking.ticket." + number, Container.class));
+        layout(root);
+    }
+
+    private static void press(Component target) {
+        assertNotNull(target);
+        for (MouseListener listener : target.getMouseListeners()) {
+            listener.mousePressed(new MouseEvent(target, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false));
+        }
+    }
+
+    private static void release(Component target) {
+        assertNotNull(target);
+        for (MouseListener listener : target.getMouseListeners()) {
+            listener.mouseReleased(new MouseEvent(target, MouseEvent.MOUSE_RELEASED, 0, 0, 5, 5, 1, false));
+        }
     }
 
     private void tapCard(String name) {

@@ -73,7 +73,7 @@ public final class OrderingModule implements AppModule {
         this(context, null);
     }
 
-    /** @param cancelConfirmation asks before cancelling an order; {@code null} shows the standard dialog */
+    /** @param cancelConfirmation asks before cancelling an order; {@code null} asks inside the order */
     public OrderingModule(AppContext context, Predicate<String> cancelConfirmation) {
         this(context, cancelConfirmation, Clock.systemDefaultZone(), new SpeechOrderAnnouncer(),
                 backgroundThread(), SwingUtilities::invokeLater);

@@ -7,12 +7,16 @@ import interface_adapter.ordering.order_board.OrderBoardState;
 import interface_adapter.ordering.order_board.OrderBoardViewModel;
 import interface_adapter.ordering.order_board.OrderBoardViewModelListener;
 import interface_adapter.ordering.order_board.OrderTicketRow;
+import interface_adapter.ordering.order_board.TicketLine;
 import interface_adapter.ordering.start_cooking.StartCookingController;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
@@ -23,9 +27,9 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import view.theme.Overlay;
 import view.theme.PillButton;
 import view.theme.RoundedPanel;
 import view.theme.ScrollablePanel;
@@ -33,9 +37,10 @@ import view.theme.Theme;
 
 /**
  * The Figma "v2 / Cooking" board: New, In progress and Ready lanes of ticket
- * cards. It redraws whenever the shared order board changes, and once a minute
- * so the elapsed times stay current. New and in-progress tickets can also be
- * edited (on the New order tab) or cancelled.
+ * cards. It redraws whenever the shared order board changes, and every 30 seconds
+ * so the elapsed times stay current. Each ticket has one button for the next step.
+ * Clicking the ticket opens the order: the full receipt, and for new and
+ * in-progress orders, Edit (on the New order tab) and Cancel.
  */
 public final class CookingBoardView extends JPanel implements OrderBoardViewModelListener {
     private static final String[][] LANES = {
@@ -56,10 +61,11 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
     private final JPanel[] laneBodies = new JPanel[LANES.length];
     private final JLabel[] laneCounts = new JLabel[LANES.length];
     private final Timer ticker = new Timer(30_000, event -> stateChanged());
+    private Overlay details;
 
     /**
      * @param editOrder          opens a ticket's order for editing
-     * @param cancelConfirmation asks before cancelling, given the order's label; {@code null} shows a dialog
+     * @param cancelConfirmation asks before cancelling, given the order's label; {@code null} asks inside the order
      */
     public CookingBoardView(OrderBoardViewModel viewModel, StartCookingController startCooking,
                             MarkReadyController markReady, FinishOrderController finishOrder,
@@ -224,10 +230,29 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 39));
         button.addActionListener(event -> advance(row));
         card.add(button);
-        if (lane < 2) {
-            card.add(Box.createVerticalStrut(8));
-            card.add(secondaryActions(row));
-        }
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        card.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent event) {
+                card.setStroke(Theme.BORDER_ACCENT, 2f);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                // Moving onto the button inside the card also counts as leaving it.
+                if (!card.contains(event.getPoint())) {
+                    card.setStroke(null, 0f);
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent event) {
+                if (card.contains(event.getPoint())) {
+                    card.setStroke(null, 0f);
+                    openDetails(row, lane);
+                }
+            }
+        });
         return card;
     }
 
@@ -245,33 +270,148 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         }
     }
 
-    /** Edit and Cancel, for orders that haven't been marked ready yet. */
-    private JComponent secondaryActions(OrderTicketRow row) {
-        final JPanel actions = new JPanel(new GridLayout(1, 2, 8, 0));
-        actions.setOpaque(false);
-        actions.setAlignmentX(Component.LEFT_ALIGNMENT);
-        actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        final PillButton edit = new PillButton("Edit", PillButton.Style.SECONDARY, 36);
-        edit.setName("cooking.edit." + row.getOrderNumber());
-        edit.addActionListener(event -> editOrder.accept(row));
-        final PillButton cancel = new PillButton("Cancel", PillButton.Style.DANGER, 36);
-        cancel.setName("cooking.cancel." + row.getOrderNumber());
-        cancel.addActionListener(event -> {
-            if (confirmCancel("order #" + row.getOrderNumber())) {
-                cancelOrder.execute(row.getOrderId());
+    /** Opens the order over the board: header, the receipt, and what can still be done to it. */
+    private void openDetails(OrderTicketRow row, int lane) {
+        closeDetails();
+        // Sized to fit the receipt, up to a height where the lines start scrolling.
+        final RoundedPanel panel = new RoundedPanel(new BorderLayout(0, 16), Theme.BG_SURFACE, null, Theme.RADIUS_LG) {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(420, Math.min(560, super.getPreferredSize().height));
             }
-        });
-        actions.add(edit);
-        actions.add(cancel);
-        return actions;
+        };
+        panel.setName("cooking.details." + row.getOrderNumber());
+        panel.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        final JPanel top = new JPanel(new BorderLayout(0, 16));
+        top.setOpaque(false);
+        final JPanel heading = new JPanel(new BorderLayout());
+        heading.setOpaque(false);
+        final JLabel number = new JLabel("Order #" + row.getOrderNumber());
+        number.setFont(Theme.bold(28));
+        number.setForeground(Theme.TEXT_PRIMARY);
+        final JLabel status = new JLabel(LANES[lane][1] + " · " + elapsed(row));
+        status.setName("cooking.details.status");
+        status.setFont(Theme.semibold(15));
+        status.setForeground(Theme.TEXT_SECONDARY);
+        heading.add(number, BorderLayout.WEST);
+        heading.add(status, BorderLayout.EAST);
+        top.add(heading, BorderLayout.NORTH);
+        top.add(divider(), BorderLayout.SOUTH);
+        panel.add(top, BorderLayout.NORTH);
+
+        final JPanel lines = new ScrollablePanel(null);
+        lines.setLayout(new BoxLayout(lines, BoxLayout.Y_AXIS));
+        long total = 0;
+        for (TicketLine line : row.getLines()) {
+            final long lineTotal = line.getUnitPriceCents() * line.getQuantity();
+            total += lineTotal;
+            if (lines.getComponentCount() > 0) {
+                lines.add(Box.createVerticalStrut(14));
+            }
+            lines.add(new OrderLine(line.getQuantity(), line.getName(), line.getNote(), NewOrderView.money(lineTotal)));
+        }
+        if (row.getLines().isEmpty()) {
+            for (String line : row.getItemLines()) {
+                lines.add(OrderLine.fromItemLine(line));
+            }
+        }
+        panel.add(ScrollablePanel.scroll(lines), BorderLayout.CENTER);
+
+        final JPanel footer = new JPanel(new BorderLayout(0, 16));
+        footer.setOpaque(false);
+        final JPanel totals = new JPanel(new BorderLayout(0, 14));
+        totals.setOpaque(false);
+        totals.add(divider(), BorderLayout.NORTH);
+        final JPanel totalRow = new JPanel(new BorderLayout());
+        totalRow.setOpaque(false);
+        final JLabel totalLabel = new JLabel("Total");
+        totalLabel.setFont(Theme.bold(18));
+        totalLabel.setForeground(Theme.TEXT_PRIMARY);
+        final JLabel totalAmount = new JLabel(row.getLines().isEmpty() ? "" : NewOrderView.money(total));
+        totalAmount.setName("cooking.details.total");
+        totalAmount.setFont(Theme.bold(22));
+        totalAmount.setForeground(Theme.TEXT_PRIMARY);
+        totalRow.add(totalLabel, BorderLayout.WEST);
+        totalRow.add(totalAmount, BorderLayout.EAST);
+        totals.add(totalRow, BorderLayout.CENTER);
+        footer.add(totals, BorderLayout.NORTH);
+        final JPanel buttons = new JPanel(new GridLayout(1, 0, 12, 0));
+        buttons.setOpaque(false);
+        footer.add(buttons, BorderLayout.SOUTH);
+        if (lane < 2) {
+            showActions(buttons, row);
+        }
+        else {
+            final PillButton close = new PillButton("Close", PillButton.Style.SECONDARY, 48);
+            close.setName("cooking.close." + row.getOrderNumber());
+            close.addActionListener(event -> closeDetails());
+            buttons.add(close);
+        }
+        panel.add(footer, BorderLayout.SOUTH);
+        details = Overlay.modal(this, panel);
     }
 
-    private boolean confirmCancel(String label) {
-        if (cancelConfirmation != null) {
-            return cancelConfirmation.test(label);
+    /** Cancel and Edit, for orders that haven't been marked ready yet. */
+    private void showActions(JPanel buttons, OrderTicketRow row) {
+        buttons.removeAll();
+        final PillButton cancel = new PillButton("Cancel order", PillButton.Style.DANGER, 48);
+        cancel.setName("cooking.cancel." + row.getOrderNumber());
+        cancel.addActionListener(event -> {
+            if (cancelConfirmation != null) {
+                if (cancelConfirmation.test("order #" + row.getOrderNumber())) {
+                    cancel(row);
+                }
+            }
+            else {
+                showCancelConfirmation(buttons, row);
+            }
+        });
+        final PillButton edit = new PillButton("Edit order", PillButton.Style.PRIMARY, 48);
+        edit.setName("cooking.edit." + row.getOrderNumber());
+        edit.addActionListener(event -> {
+            closeDetails();
+            editOrder.accept(row);
+        });
+        buttons.add(cancel);
+        buttons.add(edit);
+        buttons.revalidate();
+        buttons.repaint();
+    }
+
+    /** Asks inside the order, instead of a separate dialog: Keep order or Yes, cancel. */
+    private void showCancelConfirmation(JPanel buttons, OrderTicketRow row) {
+        buttons.removeAll();
+        final PillButton keep = new PillButton("Keep order", PillButton.Style.SECONDARY, 48);
+        keep.setName("cooking.keep." + row.getOrderNumber());
+        keep.addActionListener(event -> showActions(buttons, row));
+        final PillButton confirm = new PillButton("Yes, cancel it", PillButton.Style.DANGER, 48);
+        confirm.setName("cooking.confirmCancel." + row.getOrderNumber());
+        confirm.setToolTipText("A cancelled order won't count as a sale.");
+        confirm.addActionListener(event -> cancel(row));
+        buttons.add(keep);
+        buttons.add(confirm);
+        buttons.revalidate();
+        buttons.repaint();
+    }
+
+    private void cancel(OrderTicketRow row) {
+        closeDetails();
+        cancelOrder.execute(row.getOrderId());
+    }
+
+    private void closeDetails() {
+        if (details != null) {
+            details.close();
+            details = null;
         }
-        return JOptionPane.showConfirmDialog(this, "Cancel " + label + "? It won't count as a sale.",
-                "Cancel order", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    private static JComponent divider() {
+        final JPanel line = new JPanel();
+        line.setBackground(Theme.BORDER_DEFAULT);
+        line.setPreferredSize(new Dimension(1, 1));
+        return line;
     }
 
     private String elapsed(OrderTicketRow row) {
