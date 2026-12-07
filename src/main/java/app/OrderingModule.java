@@ -25,8 +25,11 @@ import interface_adapter.ordering.view_order_menu.ViewOrderMenuPresenter;
 import interface_adapter.session.CurrentSession;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 import use_case.ordering.cancel_order.CancelOrderInteractor;
 import use_case.ordering.edit_order.EditOrderInteractor;
 import use_case.ordering.finish_order.FinishOrderInteractor;
@@ -35,7 +38,11 @@ import use_case.ordering.mark_ready.OrderAnnouncer;
 import use_case.ordering.place_order.PlaceOrderInteractor;
 import use_case.ordering.start_cooking.StartCookingInteractor;
 import use_case.ordering.view_open_orders.ViewOpenOrdersInteractor;
+import use_case.ordering.view_open_orders.ViewOpenOrdersOutputBoundary;
+import use_case.ordering.view_open_orders.ViewOpenOrdersOutputData;
 import use_case.ordering.view_order_menu.ViewOrderMenuInteractor;
+import use_case.ordering.view_order_menu.ViewOrderMenuOutputBoundary;
+import use_case.ordering.view_order_menu.ViewOrderMenuOutputData;
 import view.ordering.CookingBoardView;
 import view.ordering.NewOrderView;
 
@@ -46,12 +53,18 @@ import view.ordering.NewOrderView;
  *
  * <p>Orders are always kept in orders.json in the data folder, even when the menu
  * and sales use Supabase.
+ *
+ * <p>Loading the menu and the open orders can mean a Supabase request, so it runs
+ * on a background thread, and the results are handed back to the Swing thread.
+ * Switching tabs never waits for the network.
  */
 public final class OrderingModule implements AppModule {
     private final AppContext context;
     private final Predicate<String> cancelConfirmation;
     private final Clock clock;
     private final OrderAnnouncer announcer;
+    private final Executor loads;
+    private final Executor screen;
     private final OrderDataAccess orderDataAccess;
     private final OrderBoardViewModel orderBoardViewModel = new OrderBoardViewModel();
     private final NewOrderViewModel newOrderViewModel = new NewOrderViewModel();
@@ -62,12 +75,24 @@ public final class OrderingModule implements AppModule {
 
     /** @param cancelConfirmation asks before cancelling an order; {@code null} shows the standard dialog */
     public OrderingModule(AppContext context, Predicate<String> cancelConfirmation) {
-        this(context, cancelConfirmation, Clock.systemDefaultZone(), new SpeechOrderAnnouncer());
+        this(context, cancelConfirmation, Clock.systemDefaultZone(), new SpeechOrderAnnouncer(),
+                backgroundThread(), SwingUtilities::invokeLater);
     }
 
-    /** Tests pass a fixed clock and a silent announcer. */
+    /** Tests pass a fixed clock and a silent announcer, and load on the calling thread. */
     public OrderingModule(AppContext context, Predicate<String> cancelConfirmation, Clock clock,
                           OrderAnnouncer announcer) {
+        this(context, cancelConfirmation, clock, announcer, Runnable::run, Runnable::run);
+    }
+
+    /**
+     * @param loads  runs the menu and open-order loads
+     * @param screen runs their results, where Swing may be touched
+     */
+    public OrderingModule(AppContext context, Predicate<String> cancelConfirmation, Clock clock,
+                          OrderAnnouncer announcer, Executor loads, Executor screen) {
+        this.loads = Objects.requireNonNull(loads);
+        this.screen = Objects.requireNonNull(screen);
         this.context = Objects.requireNonNull(context);
         this.cancelConfirmation = cancelConfirmation;
         this.clock = Objects.requireNonNull(clock);
@@ -104,9 +129,13 @@ public final class OrderingModule implements AppModule {
         final FinishOrderController finish = new FinishOrderController(new FinishOrderInteractor(orderDataAccess,
                 context.getSalesDataAccess(), new FinishOrderPresenter(board), clock), session);
         final ViewOrderMenuController menuLoader = new ViewOrderMenuController(new ViewOrderMenuInteractor(menu,
-                new ViewOrderMenuPresenter(newOrderViewModel)), session);
+                onScreen(new ViewOrderMenuPresenter(newOrderViewModel))), session);
         final ViewOpenOrdersController ordersLoader = new ViewOpenOrdersController(new ViewOpenOrdersInteractor(
-                orderDataAccess, new ViewOpenOrdersPresenter(board, newOrderViewModel), clock), session);
+                orderDataAccess, onScreen(new ViewOpenOrdersPresenter(board, newOrderViewModel)), clock), session);
+        final Runnable reload = () -> loads.execute(() -> {
+            menuLoader.execute();
+            ordersLoader.execute();
+        });
 
         final NewOrderView newOrder = new NewOrderView(newOrderViewModel, place, edit, menuLoader);
         final CookingBoardView cooking = new CookingBoardView(board, start, ready, finish, cancel, ticket -> {
@@ -120,11 +149,47 @@ public final class OrderingModule implements AppModule {
         // day, so reload both whenever the order screen is opened.
         tabs.addChangeListener(event -> {
             if (tabs.getSelectedComponent() == newOrder) {
-                newOrder.refresh();
-                ordersLoader.execute();
+                reload.run();
             }
         });
-        newOrder.refresh();
-        ordersLoader.execute();
+        reload.run();
+    }
+
+    private static Executor backgroundThread() {
+        return Executors.newSingleThreadExecutor(task -> {
+            final Thread thread = new Thread(task, "ordering-loads");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /** Passes the menu result to the presenter on the Swing thread. */
+    private ViewOrderMenuOutputBoundary onScreen(ViewOrderMenuOutputBoundary presenter) {
+        return new ViewOrderMenuOutputBoundary() {
+            @Override
+            public void prepareSuccessView(ViewOrderMenuOutputData outputData) {
+                screen.execute(() -> presenter.prepareSuccessView(outputData));
+            }
+
+            @Override
+            public void prepareFailView(String message) {
+                screen.execute(() -> presenter.prepareFailView(message));
+            }
+        };
+    }
+
+    /** Passes the open orders to the presenter on the Swing thread. */
+    private ViewOpenOrdersOutputBoundary onScreen(ViewOpenOrdersOutputBoundary presenter) {
+        return new ViewOpenOrdersOutputBoundary() {
+            @Override
+            public void prepareSuccessView(ViewOpenOrdersOutputData outputData) {
+                screen.execute(() -> presenter.prepareSuccessView(outputData));
+            }
+
+            @Override
+            public void prepareFailView(String message) {
+                screen.execute(() -> presenter.prepareFailView(message));
+            }
+        };
     }
 }

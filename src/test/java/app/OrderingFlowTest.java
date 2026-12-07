@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTabbedPane;
@@ -131,6 +132,39 @@ class OrderingFlowTest {
         final Order saved = new JsonOrderDataAccessObject(directory).findOpenOrders("truck-1").get(0);
         assertEquals("No onions", saved.getItems().get(0).getNote());
         assertEquals("", saved.getItems().get(1).getNote());
+    }
+
+    @Test
+    void loadingRunsInTheBackgroundAndOnlyTouchesTheScreenOnTheSwingThread() throws Exception {
+        final List<Runnable> loads = new ArrayList<>();
+        final List<Runnable> screen = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            build(loads::add, screen::add);
+            assertEquals(1, loads.size(), "opening the app queues one load");
+            assertNull(find(newOrder, "order.item.Burger", Container.class), "nothing loads on the Swing thread");
+
+            loads.remove(0).run();
+            assertEquals(2, screen.size(), "the menu and the open orders each come back once");
+            assertNull(find(newOrder, "order.item.Burger", Container.class), "results wait for the Swing thread");
+
+            screen.forEach(Runnable::run);
+            screen.clear();
+            assertNotNull(find(newOrder, "order.item.Burger", Container.class));
+            assertEquals("Order #1", label(newOrder, "order.title"));
+
+            tabs.setSelectedIndex(tabs.indexOfTab("Cooking"));
+            tabs.setSelectedIndex(tabs.indexOfTab("New order"));
+            assertEquals(1, loads.size(), "coming back to New order reloads, without waiting");
+        });
+    }
+
+    @Test
+    void anEmptyMenuSaysWhereToAddItems() throws Exception {
+        menu = new JsonMenuDataAccessObject(directory.resolve("empty-menu"));
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            assertTrue(hasText(newOrder, "Add items on the Menu tab to start taking orders."));
+        });
     }
 
     @Test
@@ -271,12 +305,17 @@ class OrderingFlowTest {
     }
 
     private void build() {
+        build(Runnable::run, Runnable::run);
+    }
+
+    private void build(Executor loads, Executor screen) {
         final CurrentSession session = new CurrentSession();
         session.logIn("owner-1", "truck-1");
         final AppContext context = new AppContext(directory, session, menu,
                 new JsonCompletedSalesDataAccessObject(directory));
         tabs = new JTabbedPane();
-        new OrderingModule(context, label -> cancelAsked.add(label), CLOCK, announced::add).addTabs(tabs);
+        new OrderingModule(context, label -> cancelAsked.add(label), CLOCK, announced::add, loads, screen)
+                .addTabs(tabs);
         newOrder = (Container) tabs.getComponentAt(tabs.indexOfTab("New order"));
         cooking = (Container) tabs.getComponentAt(tabs.indexOfTab("Cooking"));
     }

@@ -84,6 +84,8 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
     private final PillButton placeOrder = new PillButton("Place order", PillButton.Style.PRIMARY, 56);
     private final PillButton cancel = new PillButton("Cancel", PillButton.Style.DANGER, 56);
     private String category = ALL;
+    /** The menu the grid was last drawn from, or null before the first draw. */
+    private List<String> shownOptions;
     private int seenPlacedCount;
     private String editingOrderId;
     /** The item whose note is being typed, or null. */
@@ -144,13 +146,31 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         for (MenuOption option : state.getOptions()) {
             options.put(option.getId(), option);
         }
+        final List<String> keys = optionKeys(options.values());
+        boolean gridChanged = !keys.equals(shownOptions);
+        shownOptions = keys;
         if (state.getPlacedCount() != seenPlacedCount) {
             seenPlacedCount = state.getPlacedCount();
             clearCart();
+            gridChanged = true;
         }
         showMessage(state.getMessage(), state.isError());
-        rebuildChips();
-        render();
+        // Loading the open orders only changes the order number, so the menu grid is
+        // only rebuilt when the menu or the cart actually changed.
+        if (gridChanged) {
+            rebuildChips();
+            renderGrid();
+        }
+        renderOrder();
+    }
+
+    private static List<String> optionKeys(Iterable<MenuOption> values) {
+        final List<String> keys = new ArrayList<>();
+        for (MenuOption option : values) {
+            keys.add(option.getId() + "|" + option.getName() + "|" + option.getPriceCents() + "|"
+                    + option.getCategory() + "|" + option.isAvailable());
+        }
+        return keys;
     }
 
     private JPanel buildPicker() {
@@ -302,6 +322,11 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
     }
 
     private void render() {
+        renderGrid();
+        renderOrder();
+    }
+
+    private void renderGrid() {
         grid.removeAll();
         for (MenuOption option : options.values()) {
             if (ALL.equals(category) || option.getCategory().equals(category)) {
@@ -316,7 +341,9 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         }
         grid.revalidate();
         grid.repaint();
+    }
 
+    private void renderOrder() {
         lines.removeAll();
         long sum = 0;
         for (Map.Entry<String, Integer> entry : cart.entrySet()) {
