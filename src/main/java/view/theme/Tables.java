@@ -64,6 +64,8 @@ public final class Tables {
             }
         });
 
+        // Swing only attaches the header when the table first goes on screen; attach it now.
+        pane.setColumnHeaderView(header);
         pane.setBorder(BorderFactory.createEmptyBorder());
         pane.setViewportBorder(null);
         pane.getViewport().setBackground(Theme.BG_SURFACE);

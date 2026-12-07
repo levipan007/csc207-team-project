@@ -9,21 +9,27 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.border.AbstractBorder;
+import javax.swing.plaf.basic.BasicComboBoxUI;
 import javax.swing.text.JTextComponent;
 
 /**
@@ -99,6 +105,62 @@ public final class Fields {
                 outer.dispatchEvent(SwingUtilities.convertMouseEvent(pane, event, outer));
             }
         });
+    }
+
+    /** A dropdown with the field outline, a chevron and padded options. */
+    public static <T> JComboBox<T> combo(JComboBox<T> combo) {
+        combo.setUI(new BasicComboBoxUI() {
+            @Override
+            protected JButton createArrowButton() {
+                final JButton arrow = new JButton() {
+                    @Override
+                    protected void paintComponent(Graphics graphics) {
+                        final Graphics2D g = (Graphics2D) graphics.create();
+                        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g.setColor(Theme.TEXT_SECONDARY);
+                        g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                        final int cx = getWidth() / 2 - 2;
+                        final int cy = getHeight() / 2;
+                        g.drawPolyline(new int[] {cx - 4, cx, cx + 4}, new int[] {cy - 2, cy + 2, cy - 2}, 3);
+                        g.dispose();
+                    }
+                };
+                arrow.setName("ComboBox.arrowButton");
+                arrow.setContentAreaFilled(false);
+                arrow.setBorderPainted(false);
+                arrow.setFocusPainted(false);
+                arrow.setOpaque(false);
+                arrow.setPreferredSize(new Dimension(28, 28));
+                return arrow;
+            }
+
+            @Override
+            public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
+                // The combo's own background shows through; no highlight block.
+            }
+        });
+        combo.setFont(Theme.medium(14));
+        combo.setForeground(Theme.TEXT_PRIMARY);
+        combo.setBackground(Theme.BG_SURFACE);
+        combo.setOpaque(false);
+        combo.setBorder(new Outline(combo, new Insets(6, 12, 6, 4)));
+        combo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected,
+                                                          boolean focused) {
+                super.getListCellRendererComponent(list, value, index, selected, false);
+                setFont(Theme.medium(14));
+                setBorder(BorderFactory.createEmptyBorder(index < 0 ? 0 : 8, index < 0 ? 0 : 12,
+                        index < 0 ? 0 : 8, 12));
+                setBackground(selected && index >= 0 ? Theme.BG_ACCENT_SUBTLE : Theme.BG_SURFACE);
+                setForeground(Theme.TEXT_PRIMARY);
+                setOpaque(index >= 0);
+                return this;
+            }
+        });
+        repaintOnFocus(combo, combo);
+        return combo;
     }
 
     /** The label above a field. */

@@ -10,7 +10,6 @@ import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -26,9 +25,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
-import javax.swing.plaf.basic.BasicTabbedPaneUI;
 import view.theme.Overlay;
 import view.theme.RoundedPanel;
+import view.theme.Tabs;
 import view.theme.Theme;
 import view.theme.TruckLogo;
 
@@ -52,7 +51,7 @@ public final class AppShell extends JPanel {
         this.screens = Objects.requireNonNull(screens);
         this.logOut = Objects.requireNonNull(logOut);
         setBackground(Theme.BG_CANVAS);
-        hideTabStrip(screens);
+        Tabs.hideStrip(screens);
         add(buildAppBar(truckName), BorderLayout.NORTH);
         add(screens, BorderLayout.CENTER);
         // Screens can switch tabs themselves (e.g. Edit on a ticket); keep the bar in step.
@@ -216,31 +215,6 @@ public final class AppShell extends JPanel {
             }
         });
         return item;
-    }
-
-    private static void hideTabStrip(JTabbedPane tabs) {
-        tabs.setUI(new BasicTabbedPaneUI() {
-            @Override
-            protected int calculateTabAreaHeight(int placement, int runCount, int maxTabHeight) {
-                return 0;
-            }
-
-            @Override
-            protected Insets getContentBorderInsets(int placement) {
-                return new Insets(0, 0, 0, 0);
-            }
-
-            @Override
-            protected void paintContentBorder(Graphics g, int placement, int selectedIndex) {
-            }
-
-            @Override
-            protected void paintTabArea(Graphics g, int placement, int selectedIndex) {
-            }
-        });
-        tabs.setBorder(BorderFactory.createEmptyBorder());
-        tabs.setOpaque(true);
-        tabs.setBackground(Theme.BG_CANVAS);
     }
 
     /** Tab/Active and Tab/Default: medium label with an accent underline when active. */

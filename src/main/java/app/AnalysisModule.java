@@ -9,11 +9,13 @@ import interface_adapter.analysis.weekly_earnings.WeeklyEarningsPresenter;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsViewModel;
 import java.time.Clock;
 import java.util.Objects;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import use_case.analysis.rank_item.RankItemInteractor;
 import use_case.analysis.weekly_earnings.WeeklyEarningsInteractor;
 import view.analysis.rank_item.AnalyticsView;
 import view.analysis.weekly_earnings.WeeklyEarningsView;
+import view.theme.Tabs;
 
 /**
  * Wires analytics and order-priority recommendations (Heng). Adds the
@@ -37,7 +39,9 @@ public final class AnalysisModule implements AppModule {
         final JTabbedPane analysisTabs = new JTabbedPane();
         analysisTabs.addTab("Rank items", analytics);
         analysisTabs.addTab("Weekly earnings", weekly);
-        tabs.addTab("Analysis", analysisTabs);
+        // The two screens switch with chips instead of a second row of native tabs.
+        final JPanel analysis = Tabs.chips(analysisTabs);
+        tabs.addTab("Analysis", analysis);
 
         // Load whichever sub-tab is showing as soon as the user opens the Analysis tab,
         // or switches sub-tab, so a screen is never empty on arrival.
@@ -50,7 +54,7 @@ public final class AnalysisModule implements AppModule {
             }
         };
         tabs.addChangeListener(event -> {
-            if (tabs.getSelectedComponent() == analysisTabs) {
+            if (tabs.getSelectedComponent() == analysis) {
                 refreshShown.run();
             }
         });
