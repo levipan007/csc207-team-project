@@ -6,13 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 import use_case.analysis.weekly_earnings.WeeklyEarningsDataAccessInterface;
 import use_case.menu_management.view_sales_summary.ViewSalesSummaryDataAccessInterface;
+import use_case.ordering.finish_order.FinishOrderSalesDataAccessInterface;
 
 /**
  * Every use case's completed-sale storage needs. Ordering and analysis can add
  * their own data access interfaces to this list.
  */
 public interface CompletedSalesDataAccess extends ViewSalesSummaryDataAccessInterface,
-        WeeklyEarningsDataAccessInterface {
+        WeeklyEarningsDataAccessInterface, FinishOrderSalesDataAccessInterface {
 
     /**
      * Weekly earnings: the truck's sales completed at or after start and before end. By default
@@ -29,5 +30,14 @@ public interface CompletedSalesDataAccess extends ViewSalesSummaryDataAccessInte
             }
         }
         return inRange;
+    }
+
+    /**
+     * Finish order: records a sale. The JSON and Supabase stores override this. The default
+     * only exists so a test can still write a read-only store as a lambda.
+     */
+    @Override
+    default void saveSale(CompletedSale sale) {
+        throw new UnsupportedOperationException("This sales store is read-only.");
     }
 }

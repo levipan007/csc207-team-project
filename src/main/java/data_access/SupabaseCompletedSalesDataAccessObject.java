@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
 
-/** Reads the Supabase {@code completed_sales} table, with each sale's {@code sale_lines}. */
+/** Reads and writes the Supabase {@code completed_sales} table, with each sale's {@code sale_lines}. */
 public final class SupabaseCompletedSalesDataAccessObject implements CompletedSalesDataAccess {
     /** Rows asked for per request. Supabase may send fewer; paging continues until an empty page. */
     private static final int PAGE_SIZE = 1000;
@@ -71,6 +71,24 @@ public final class SupabaseCompletedSalesDataAccessObject implements CompletedSa
 
     private static String encode(Instant instant) {
         return URLEncoder.encode(instant.toString(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Upserts the sale, then each line by (sale, line number), so saving the same
+     * sale again replaces it. Line numbers start at 1, in the sale's line order.
+     */
+    @Override
+    public void saveSale(CompletedSale sale) {
+        Objects.requireNonNull(sale, "A completed sale is required.");
+        client.upsert("completed_sales", new JSONObject().put("id", sale.getId())
+                .put("truck_id", sale.getTruckId()).put("completed_at", sale.getCompletedAt().toString()));
+        final List<SaleLine> lines = sale.getLines();
+        for (int index = 0; index < lines.size(); index++) {
+            final SaleLine line = lines.get(index);
+            client.upsert("sale_lines", new JSONObject().put("sale_id", sale.getId()).put("line_no", index + 1)
+                    .put("item_id", line.getItemId()).put("name_at_purchase", line.getNameAtPurchase())
+                    .put("unit_price_cents", line.getUnitPriceCents()).put("quantity", line.getQuantity()));
+        }
     }
 
     private static CompletedSale fromRow(JSONObject row) {

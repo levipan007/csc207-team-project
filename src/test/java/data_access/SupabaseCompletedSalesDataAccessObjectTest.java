@@ -47,4 +47,22 @@ class SupabaseCompletedSalesDataAccessObjectTest {
         assertThrows(DataAccessException.class, () -> dao.findCompletedSales("truck-1"));
         assertThrows(DataAccessException.class, () -> dao.findCompletedSales("truck-1"));
     }
+
+    @Test
+    void savingASaleUpsertsItAndEachNumberedLine() {
+        final FakeTransport transport = new FakeTransport().reply(201, "").reply(201, "").reply(201, "");
+        new SupabaseCompletedSalesDataAccessObject(FakeTransport.client(transport)).saveSale(new CompletedSale(
+                "o1", "truck-1", Instant.parse("2026-12-06T18:15:00Z"), List.of(
+                        new entity.SaleLine("burger", "Burger", 1250, 2),
+                        new entity.SaleLine("pop", "Pop", 250, 1))));
+
+        assertEquals(3, transport.requests.size());
+        assertTrue(transport.requests.get(0).uri().getPath().endsWith("/completed_sales"));
+        assertTrue(transport.bodies.get(0).contains("\"truck_id\":\"truck-1\""), transport.bodies.get(0));
+        assertTrue(transport.requests.get(1).uri().getPath().endsWith("/sale_lines"));
+        assertTrue(transport.bodies.get(1).contains("\"line_no\":1"), transport.bodies.get(1));
+        assertTrue(transport.bodies.get(2).contains("\"line_no\":2"), transport.bodies.get(2));
+        assertTrue(transport.requests.get(0).headers().firstValue("Prefer").orElse("")
+                .contains("merge-duplicates"));
+    }
 }
