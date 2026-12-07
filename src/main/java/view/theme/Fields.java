@@ -3,6 +3,7 @@ package view.theme;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -11,14 +12,17 @@ import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseWheelListener;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import javax.swing.border.AbstractBorder;
 import javax.swing.text.JTextComponent;
 
@@ -67,7 +71,34 @@ public final class Fields {
         pane.getVerticalScrollBar().setOpaque(false);
         pane.setPreferredSize(new Dimension(200, height));
         repaintOnFocus(area, pane);
+        passWheelToParent(pane);
         return pane;
+    }
+
+    /**
+     * A scroll pane inside a scrolling form normally swallows the mouse wheel, so the
+     * form stops scrolling while the pointer is over the box. This lets the box scroll
+     * only when it has more text than fits, and hands the wheel to the form otherwise.
+     */
+    static void passWheelToParent(JScrollPane pane) {
+        for (MouseWheelListener listener : pane.getMouseWheelListeners()) {
+            pane.removeMouseWheelListener(listener);
+        }
+        pane.addMouseWheelListener(event -> {
+            final JScrollBar bar = pane.getVerticalScrollBar();
+            final boolean down = event.getPreciseWheelRotation() > 0;
+            final boolean canScroll = bar.isVisible() && bar.getMaximum() > bar.getVisibleAmount()
+                    && (down ? bar.getValue() + bar.getVisibleAmount() < bar.getMaximum() : bar.getValue() > 0);
+            if (canScroll) {
+                final int step = Math.max(1, bar.getUnitIncrement(down ? 1 : -1)) * event.getScrollAmount();
+                bar.setValue(bar.getValue() + (int) Math.round(event.getPreciseWheelRotation() * step));
+                return;
+            }
+            final Container outer = SwingUtilities.getAncestorOfClass(JScrollPane.class, pane.getParent());
+            if (outer != null) {
+                outer.dispatchEvent(SwingUtilities.convertMouseEvent(pane, event, outer));
+            }
+        });
     }
 
     /** The label above a field. */
