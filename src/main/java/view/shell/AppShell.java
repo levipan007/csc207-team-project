@@ -9,6 +9,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
@@ -23,10 +24,10 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
+import view.theme.Overlay;
 import view.theme.RoundedPanel;
 import view.theme.Theme;
 import view.theme.TruckLogo;
@@ -43,6 +44,7 @@ public final class AppShell extends JPanel {
     private final JTabbedPane screens;
     private final List<TabLabel> tabLabels = new ArrayList<>();
     private final Runnable logOut;
+    private Overlay profileMenu;
     private final JLabel truckNameLabel = new JLabel();
 
     public AppShell(JTabbedPane screens, String truckName, String startTab, Runnable logOut) {
@@ -86,28 +88,27 @@ public final class AppShell extends JPanel {
     private JPanel buildAppBar(String truckName) {
         final JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(Theme.BG_SURFACE);
-        bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_DEFAULT));
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_DEFAULT),
+                BorderFactory.createEmptyBorder(0, 24, 0, 24)));
 
-        final JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        top.setBorder(BorderFactory.createEmptyBorder(14, 32, 6, 32));
-        final JLabel logo = new JLabel(new TruckLogo(36));
+        // One row: logo and tabs on the left, the profile menu on the right. The tabs
+        // fill the bar's height, so the active underline sits on its bottom edge.
+        final JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        left.setOpaque(false);
+        final JLabel logo = new JLabel(new TruckLogo(30));
         logo.getAccessibleContext().setAccessibleName("TruckTrack");
-        top.add(logo, BorderLayout.WEST);
-        top.add(profileTrigger(truckName), BorderLayout.EAST);
-        bar.add(top, BorderLayout.NORTH);
-
-        final JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        tabs.setOpaque(false);
-        tabs.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 16));
+        logo.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 20));
+        left.add(logo);
         for (String title : LIVE_TABS) {
             if (screens.indexOfTab(title) >= 0) {
                 final TabLabel label = new TabLabel(title);
                 tabLabels.add(label);
-                tabs.add(label);
+                left.add(label);
             }
         }
-        bar.add(tabs, BorderLayout.SOUTH);
+        bar.add(left, BorderLayout.WEST);
+        bar.add(profileTrigger(truckName), BorderLayout.EAST);
         return bar;
     }
 
@@ -124,24 +125,33 @@ public final class AppShell extends JPanel {
         trigger.add(truckNameLabel);
         trigger.add(new Chevron());
         trigger.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        final JPopupMenu menu = profileMenu();
         trigger.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                final Dimension size = menu.getPreferredSize();
-                menu.show(trigger, trigger.getWidth() - size.width, trigger.getHeight() + 4);
+                if (profileMenu != null && profileMenu.isOpen()) {
+                    closeProfileMenu();
+                }
+                else {
+                    profileMenu = Overlay.dropdown(trigger, profileMenu());
+                }
             }
         });
-        final JPanel wrapper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        // Centred vertically in the bar.
+        final JPanel wrapper = new JPanel(new GridBagLayout());
         wrapper.setOpaque(false);
         wrapper.add(trigger);
         return wrapper;
     }
 
-    private JPopupMenu profileMenu() {
-        final JPopupMenu menu = new JPopupMenu();
-        menu.setBorder(BorderFactory.createEmptyBorder());
-        menu.setOpaque(false);
+    private void closeProfileMenu() {
+        if (profileMenu != null) {
+            profileMenu.close();
+            profileMenu = null;
+        }
+    }
+
+    /** The profile dropdown: the screens that aren't in the app bar, then Log out. */
+    private JComponent profileMenu() {
         final RoundedPanel card = new RoundedPanel(null, Theme.BG_SURFACE, Theme.BORDER_DEFAULT, Theme.RADIUS_LG);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -149,7 +159,7 @@ public final class AppShell extends JPanel {
             final String title = screens.getTitleAt(index);
             if (!LIVE_TABS.contains(title)) {
                 card.add(menuItem(title, Theme.TEXT_PRIMARY, () -> {
-                    menu.setVisible(false);
+                    closeProfileMenu();
                     show(title);
                 }));
             }
@@ -162,11 +172,11 @@ public final class AppShell extends JPanel {
         card.add(divider);
         card.add(Box.createVerticalStrut(2));
         card.add(menuItem("Log out", Theme.TEXT_DANGER, () -> {
-            menu.setVisible(false);
+            closeProfileMenu();
             logOut.run();
         }));
-        menu.add(card);
-        return menu;
+        card.setName("shell.menu");
+        return card;
     }
 
     private static JComponent menuItem(String text, Color color, Runnable action) {
@@ -235,7 +245,7 @@ public final class AppShell extends JPanel {
             super(title, SwingConstants.CENTER);
             this.title = title;
             setName("shell.tab." + title);
-            setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+            setBorder(BorderFactory.createEmptyBorder(18, 14, 18, 14));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setActive(false);
             // On press rather than click: Swing drops a click if the pointer moves even a
