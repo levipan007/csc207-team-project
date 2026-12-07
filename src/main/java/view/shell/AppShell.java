@@ -127,7 +127,7 @@ public final class AppShell extends JPanel {
         final JPopupMenu menu = profileMenu();
         trigger.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseClicked(MouseEvent event) {
+            public void mousePressed(MouseEvent event) {
                 final Dimension size = menu.getPreferredSize();
                 menu.show(trigger, trigger.getWidth() - size.width, trigger.getHeight() + 4);
             }
@@ -193,7 +193,7 @@ public final class AppShell extends JPanel {
             }
 
             @Override
-            public void mouseClicked(MouseEvent event) {
+            public void mouseReleased(MouseEvent event) {
                 item.setFill(null);
                 action.run();
             }
@@ -238,9 +238,11 @@ public final class AppShell extends JPanel {
             setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setActive(false);
+            // On press rather than click: Swing drops a click if the pointer moves even a
+            // pixel between press and release, which happens a lot on a trackpad.
             addMouseListener(new MouseAdapter() {
                 @Override
-                public void mouseClicked(MouseEvent event) {
+                public void mousePressed(MouseEvent event) {
                     AppShell.this.show(title);
                 }
             });
