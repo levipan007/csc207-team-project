@@ -16,8 +16,8 @@ Team: Talha Efe Ustun, Yiwei (Levi) Pan, Sophie Shu, and Heng Zhu.
 
 These features connect through shared menu and order data. Menu management and
 the sales-summary screen are runnable. The shared entities, including `Order`
-with its lifecycle, are in place. Sign up, login and log out work. Ordering
-screens and recommendations are still in progress.
+with its lifecycle, are in place. Sign up, login and log out work. Orders can be
+taken, cooked, edited, cancelled and handed over. Recommendations are still in progress.
 
 ## Current implementation
 
@@ -123,19 +123,21 @@ User story: As a truck owner, I want to take an order from the current menu,
 change it while it's being made, and move it through to pickup, so that what we
 cook matches what the customer asked for and they know when it's ready.
 
-Planned use cases:
+Use cases:
 
 | Use case | What happens | When it fails |
 | --- | --- | --- |
-| Place order | Owner picks items and quantities. A new order is saved as placed, with the next order number. | Empty order, or an item that is sold out, archived or missing. |
-| Edit order | Owner adds, removes or changes items and notes. | The order is already ready or finished, or it would be left with no items. |
-| Cancel order | The order is cancelled and never counts as a sale. | The order is already ready or finished. |
-| Start cooking | The order moves from placed to in progress. | The order isn't placed. |
-| Mark ready | The order moves to ready and its number is announced. | The order isn't in progress. |
-| Finish order | The order is handed over and saved as a completed sale. | The order isn't ready. |
+| Place order | Owner taps items on the New order tab. A new order is saved as placed, with the next order number. | Empty order, or an item that is sold out, archived or missing. Items are checked again when the order is placed. |
+| Edit order | Owner presses Edit on a ticket, changes the cart, and saves. | The order is already ready or finished, it would be left with no items, or an added item is sold out. |
+| Cancel order | Owner presses Cancel on a ticket and confirms. The order never counts as a sale. | The order is already ready or finished. |
+| Start cooking | The ticket moves from New to In progress. | The order isn't placed. |
+| Mark ready | The ticket moves to Ready and its number is announced out loud. | The order isn't in progress. A failed announcement never stops the order being ready. |
+| Finish order | Owner presses Hand over. The order is completed and saved as a sale, so it shows in the sales summary. | The order isn't ready. |
 
-Progress so far: the `Order` entity, with its lifecycle using the State pattern.
-Next is saving orders and the Place order use case.
+Progress so far: all six use cases work and have tests, as do loading the open
+orders and the menu for the order screen. Orders are saved in `data/orders.json`
+(also when the menu and sales use Supabase), so open tickets come back after a
+restart. Order numbers count up per truck and start again at 1 each day.
 
 ## Heng's part: recommendations and analytics
 

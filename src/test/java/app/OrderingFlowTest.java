@@ -1,0 +1,267 @@
+package app;
+
+import data_access.JsonCompletedSalesDataAccessObject;
+import data_access.JsonMenuDataAccessObject;
+import data_access.JsonOrderDataAccessObject;
+import entity.CompletedSale;
+import entity.MenuItem;
+import entity.Order;
+import interface_adapter.session.CurrentSession;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import use_case.ordering.order.OrderDay;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Drives the New order and Cooking tabs on real JSON storage, from tapping tiles to a recorded sale. */
+class OrderingFlowTest {
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-06T18:00:00Z"), ZoneOffset.UTC);
+
+    @TempDir
+    Path directory;
+
+    private JsonMenuDataAccessObject menu;
+    private final List<Integer> announced = new ArrayList<>();
+    private final List<String> cancelAsked = new ArrayList<>();
+    private JTabbedPane tabs;
+    private Container newOrder;
+    private Container cooking;
+
+    @BeforeEach
+    void setUp() {
+        menu = new JsonMenuDataAccessObject(directory);
+        menu.save(new MenuItem("burger", "truck-1", "Burger", "", 1250, "", true, false, "Mains", 8));
+        menu.save(new MenuItem("pop", "truck-1", "Pop", "", 250, "", true, false, "Drinks", 0));
+        menu.save(new MenuItem("churros", "truck-1", "Churros", "", 450, "", false, false, "Desserts", 3));
+        menu.save(new MenuItem("old", "truck-1", "Old taco", "", 900, "", false, true, "Mains", 5));
+    }
+
+    @Test
+    void anOrderGoesFromTheGridThroughTheBoardToASale() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            assertEquals("Order #1", label(newOrder, "order.title"));
+            assertNotNull(find(newOrder, "order.item.Burger", Container.class));
+            assertNull(find(newOrder, "order.item.Old taco", Container.class), "archived items are hidden");
+
+            tapCard("Burger");
+            tapCard("Burger");
+            tapCard("Pop");
+            tapCard("Churros");
+            assertEquals("$27.50", label(newOrder, "order.total"), "sold-out Churros can't be tapped");
+            button(newOrder, "order.place").doClick();
+
+            assertEquals("Order #1 placed.", label(newOrder, "order.message"));
+            assertEquals("$0.00", label(newOrder, "order.total"));
+            assertEquals("Order #2", label(newOrder, "order.title"));
+            assertEquals("Start cooking", button(cooking, "cooking.action.1").getText());
+
+            button(cooking, "cooking.action.1").doClick();
+            assertEquals("Mark ready", button(cooking, "cooking.action.1").getText());
+            assertTrue(announced.isEmpty());
+
+            button(cooking, "cooking.action.1").doClick();
+            assertEquals(List.of(1), announced);
+            assertEquals("Hand over", button(cooking, "cooking.action.1").getText());
+            assertNull(find(cooking, "cooking.edit.1", JButton.class), "ready orders can't be edited");
+
+            button(cooking, "cooking.action.1").doClick();
+            assertNull(find(cooking, "cooking.action.1", JButton.class));
+            assertEquals("Order #1 handed over.", label(cooking, "cooking.message"));
+        });
+
+        final List<CompletedSale> sales = new JsonCompletedSalesDataAccessObject(directory)
+                .findCompletedSales("truck-1");
+        assertEquals(1, sales.size());
+        assertEquals(2750, sales.get(0).totalCents());
+        assertEquals(3, sales.get(0).totalUnits());
+        assertTrue(new JsonOrderDataAccessObject(directory).findOpenOrders("truck-1").isEmpty());
+    }
+
+    @Test
+    void editingFromTheBoardReloadsTheCartAndSavesTheChanges() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Burger");
+            button(newOrder, "order.place").doClick();
+            tabs.setSelectedIndex(1);
+
+            button(cooking, "cooking.edit.1").doClick();
+
+            assertEquals(newOrder, tabs.getSelectedComponent());
+            assertEquals("Edit order #1", label(newOrder, "order.title"));
+            assertEquals("Save changes", button(newOrder, "order.place").getText());
+            assertEquals("$12.50", label(newOrder, "order.total"));
+            tapCard("Pop");
+            button(newOrder, "order.place").doClick();
+
+            assertEquals("Order #1 updated.", label(newOrder, "order.message"));
+            assertEquals("Order #2", label(newOrder, "order.title"));
+        });
+        final Order saved = new JsonOrderDataAccessObject(directory).findOpenOrders("truck-1").get(0);
+        assertEquals(2, saved.getItems().size());
+        assertEquals(1500, saved.totalCents());
+    }
+
+    @Test
+    void cancellingAsksFirstAndTakesTheTicketOff() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Pop");
+            button(newOrder, "order.place").doClick();
+
+            button(cooking, "cooking.cancel.1").doClick();
+
+            assertEquals(List.of("order #1"), cancelAsked);
+            assertNull(find(cooking, "cooking.action.1", JButton.class));
+            assertEquals("Order #1 cancelled.", label(cooking, "cooking.message"));
+        });
+        final JsonOrderDataAccessObject orders = new JsonOrderDataAccessObject(directory);
+        assertTrue(orders.findOpenOrders("truck-1").isEmpty());
+        assertEquals(2, orders.nextOrderNumber("truck-1", OrderDay.start(CLOCK), OrderDay.end(CLOCK)),
+                "cancelled numbers are not reused");
+        assertTrue(new JsonCompletedSalesDataAccessObject(directory).findCompletedSales("truck-1").isEmpty());
+    }
+
+    @Test
+    void anItemThatSellsOutAfterTheScreenLoadedIsRefused() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Burger");
+            menu.save(new MenuItem("burger", "truck-1", "Burger", "", 1250, "", false, false, "Mains", 8));
+
+            button(newOrder, "order.place").doClick();
+
+            assertEquals("Sold out: Burger. Remove it to place the order.", label(newOrder, "order.message"));
+            assertEquals("$12.50", label(newOrder, "order.total"), "the cart is kept so the owner can fix it");
+        });
+        assertTrue(new JsonOrderDataAccessObject(directory).findOpenOrders("truck-1").isEmpty());
+    }
+
+    @Test
+    void openOrdersComeBackAfterRestarting() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Pop");
+            button(newOrder, "order.place").doClick();
+            button(cooking, "cooking.action.1").doClick();
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            assertEquals("Mark ready", button(cooking, "cooking.action.1").getText());
+            assertEquals("Order #2", label(newOrder, "order.title"));
+        });
+    }
+
+    @Test
+    void rendersTheOrderingScreensForReview() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Pop");
+            button(newOrder, "order.place").doClick();
+            tapCard("Burger");
+            tapCard("Burger");
+            button(newOrder, "order.place").doClick();
+            button(cooking, "cooking.action.1").doClick();
+            tapCard("Burger");
+            tapCard("Pop");
+            final view.shell.AppShell shell = new view.shell.AppShell(tabs, "Taco Truck", "New order", () -> { });
+            render(shell, "new-order.png");
+            shell.show("Cooking");
+            render(shell, "cooking.png");
+        });
+        assertTrue(java.nio.file.Files.exists(java.nio.file.Paths.get("target", "ui-preview", "cooking.png")));
+    }
+
+    private static void render(javax.swing.JComponent panel, String filename) {
+        try {
+            panel.setSize(1180, 750);
+            layout(panel);
+            final java.awt.image.BufferedImage image =
+                    new java.awt.image.BufferedImage(1180, 750, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            final java.awt.Graphics2D graphics = image.createGraphics();
+            panel.printAll(graphics);
+            graphics.dispose();
+            final Path output = java.nio.file.Paths.get("target", "ui-preview");
+            java.nio.file.Files.createDirectories(output);
+            javax.imageio.ImageIO.write(image, "png", output.resolve(filename).toFile());
+        }
+        catch (java.io.IOException exception) {
+            throw new AssertionError("Unable to render " + filename, exception);
+        }
+    }
+
+    private static void layout(Container container) {
+        container.doLayout();
+        for (Component component : container.getComponents()) {
+            if (component instanceof Container) {
+                layout((Container) component);
+            }
+        }
+    }
+
+    private void build() {
+        final CurrentSession session = new CurrentSession();
+        session.logIn("owner-1", "truck-1");
+        final AppContext context = new AppContext(directory, session, menu,
+                new JsonCompletedSalesDataAccessObject(directory));
+        tabs = new JTabbedPane();
+        new OrderingModule(context, label -> cancelAsked.add(label), CLOCK, announced::add).addTabs(tabs);
+        newOrder = (Container) tabs.getComponentAt(tabs.indexOfTab("New order"));
+        cooking = (Container) tabs.getComponentAt(tabs.indexOfTab("Cooking"));
+    }
+
+    private void tapCard(String name) {
+        final Container cell = find(newOrder, "order.item." + name, Container.class);
+        assertNotNull(cell, name);
+        final Component card = cell.getComponent(cell.getComponentCount() - 1);
+        for (MouseListener listener : card.getMouseListeners()) {
+            listener.mouseClicked(new MouseEvent(card, MouseEvent.MOUSE_CLICKED, 0, 0, 10, 60, 1, false));
+        }
+    }
+
+    private static JButton button(Container root, String name) {
+        final JButton button = find(root, name, JButton.class);
+        assertNotNull(button, name);
+        assertTrue(button.isEnabled(), name + " is disabled");
+        return button;
+    }
+
+    private static String label(Container root, String name) {
+        final JLabel label = find(root, name, JLabel.class);
+        assertNotNull(label, name);
+        return label.getText();
+    }
+
+    private static <T> T find(Container root, String name, Class<T> type) {
+        for (Component component : root.getComponents()) {
+            if (name.equals(component.getName()) && type.isInstance(component)) {
+                return type.cast(component);
+            }
+            if (component instanceof Container) {
+                final T found = find((Container) component, name, type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+}

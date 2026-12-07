@@ -75,6 +75,7 @@ public final class JsonOrderDataAccessObject implements OrderDataAccess {
     }
 
     /** The truck's placed, in-progress and ready orders, oldest number first. */
+    @Override
     public List<Order> findOpenOrders(String truckId) {
         synchronized (lock) {
             final List<Order> result = new ArrayList<>();

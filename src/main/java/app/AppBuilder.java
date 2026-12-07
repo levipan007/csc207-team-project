@@ -15,22 +15,26 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.WindowConstants;
 import view.ViewManager;
+import view.shell.AppShell;
 
 /**
  * Builds the app: creates the shared {@link AppContext} and asks each area's
  * module to add its tabs. Feature wiring belongs in the modules, not here.
  */
 public final class AppBuilder {
+    private static final String START_TAB = "New order";
+
     private final Path dataDirectory;
     private final String truckId;
     private final Predicate<String> archiveConfirmation;
     private final MenuDataAccess menuDataAccess;
     private final CompletedSalesDataAccess salesDataAccess;
-    private JTabbedPane openTabs;
+    private AppShell openShell;
 
     public AppBuilder(Path dataDirectory, String truckId) {
         this(dataDirectory, truckId, null);
@@ -80,15 +84,23 @@ public final class AppBuilder {
         final JPanel views = new JPanel(cardLayout);
         final ViewManagerModel viewManagerModel = new ViewManagerModel();
 
+        // One listener for the whole run, so a rename in Settings reaches whichever shell is open.
+        accounts.onTruckNameChanged(name -> {
+            if (openShell != null) {
+                openShell.setTruckName(name);
+            }
+        });
+
         // Added before the ViewManager, so the tabs exist before it shows them.
         viewManagerModel.addListener(() -> {
-            if (openTabs != null) {
-                views.remove(openTabs);
-                openTabs = null;
+            if (openShell != null) {
+                views.remove(openShell);
+                openShell = null;
             }
             if (LoggedInViewModel.VIEW_NAME.equals(viewManagerModel.getCurrentViewName())) {
-                openTabs = buildTabs(context, accounts);
-                views.add(openTabs, LoggedInViewModel.VIEW_NAME);
+                openShell = new AppShell(buildTabs(context, accounts), accounts.getTruckName(),
+                        START_TAB, accounts::logOut);
+                views.add(openShell, LoggedInViewModel.VIEW_NAME);
             }
         });
         new ViewManager(views, cardLayout, viewManagerModel);
@@ -100,7 +112,7 @@ public final class AppBuilder {
     }
 
     private JTabbedPane buildTabs(AppContext context, AccountsModule accounts) {
-        final OrderingModule ordering = new OrderingModule(context);
+        final OrderingModule ordering = new OrderingModule(context, archiveConfirmation);
         final List<AppModule> modules = List.of(
                 new MenuModule(context, archiveConfirmation),
                 ordering,
@@ -127,7 +139,10 @@ public final class AppBuilder {
             frame.setContentPane(buildWithLogin());
         }
         else {
-            frame.setContentPane(buildPanel());
+            // Development mode: nobody logged in, so there is nobody to log out.
+            frame.setContentPane(new AppShell(buildPanel(), truckId, START_TAB,
+                    () -> JOptionPane.showMessageDialog(frame, "Development mode has no login to leave.",
+                            "Log out", JOptionPane.INFORMATION_MESSAGE)));
         }
         frame.setMinimumSize(new Dimension(950, 660));
         frame.setSize(1180, 780);
