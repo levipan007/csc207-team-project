@@ -18,6 +18,7 @@ import interface_adapter.accounts.sign_up.SignUpController;
 import interface_adapter.accounts.sign_up.SignUpPresenter;
 import interface_adapter.accounts.sign_up.SignUpViewModel;
 import java.util.Objects;
+import java.util.function.Consumer;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import security.Pbkdf2PasswordHasher;
@@ -67,6 +68,15 @@ public final class AccountsModule implements AppModule {
     /** The logged-in truck's name, shown in the app bar. */
     public String getTruckName() {
         return loggedInViewModel.getState().getTruckName();
+    }
+
+    /**
+     * Calls the listener with the truck name whenever the logged-in state changes,
+     * so the app bar shows a rename from Settings straight away.
+     */
+    public void onTruckNameChanged(Consumer<String> listener) {
+        Objects.requireNonNull(listener);
+        loggedInViewModel.addListener(() -> listener.accept(getTruckName()));
     }
 
     /** Logs the current owner out, as the Settings "Log out" button does. Does nothing in development mode. */

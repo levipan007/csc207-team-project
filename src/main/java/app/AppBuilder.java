@@ -14,7 +14,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -35,7 +34,7 @@ public final class AppBuilder {
     private final Predicate<String> archiveConfirmation;
     private final MenuDataAccess menuDataAccess;
     private final CompletedSalesDataAccess salesDataAccess;
-    private JComponent openShell;
+    private AppShell openShell;
 
     public AppBuilder(Path dataDirectory, String truckId) {
         this(dataDirectory, truckId, null);
@@ -84,6 +83,13 @@ public final class AppBuilder {
         final CardLayout cardLayout = new CardLayout();
         final JPanel views = new JPanel(cardLayout);
         final ViewManagerModel viewManagerModel = new ViewManagerModel();
+
+        // One listener for the whole run, so a rename in Settings reaches whichever shell is open.
+        accounts.onTruckNameChanged(name -> {
+            if (openShell != null) {
+                openShell.setTruckName(name);
+            }
+        });
 
         // Added before the ViewManager, so the tabs exist before it shows them.
         viewManagerModel.addListener(() -> {

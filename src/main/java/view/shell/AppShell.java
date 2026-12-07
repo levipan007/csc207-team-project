@@ -43,6 +43,7 @@ public final class AppShell extends JPanel {
     private final JTabbedPane screens;
     private final List<TabLabel> tabLabels = new ArrayList<>();
     private final Runnable logOut;
+    private final JLabel truckNameLabel = new JLabel();
 
     public AppShell(JTabbedPane screens, String truckName, String startTab, Runnable logOut) {
         super(new BorderLayout());
@@ -53,6 +54,11 @@ public final class AppShell extends JPanel {
         add(buildAppBar(truckName), BorderLayout.NORTH);
         add(screens, BorderLayout.CENTER);
         show(startTab);
+    }
+
+    /** Shows a new truck name in the profile menu, e.g. after it is renamed in Settings. */
+    public void setTruckName(String truckName) {
+        truckNameLabel.setText(truckName);
     }
 
     /** Shows the screen whose tab has this title. */
@@ -100,10 +106,11 @@ public final class AppShell extends JPanel {
         trigger.setName("shell.profile");
         trigger.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 2));
         trigger.add(new Avatar());
-        final JLabel name = new JLabel(truckName);
-        name.setFont(Theme.medium(13));
-        name.setForeground(Theme.TEXT_SECONDARY);
-        trigger.add(name);
+        truckNameLabel.setName("shell.truckName");
+        truckNameLabel.setText(truckName);
+        truckNameLabel.setFont(Theme.medium(13));
+        truckNameLabel.setForeground(Theme.TEXT_SECONDARY);
+        trigger.add(truckNameLabel);
         trigger.add(new Chevron());
         trigger.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         final JPopupMenu menu = profileMenu();

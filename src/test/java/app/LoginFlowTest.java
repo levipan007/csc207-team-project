@@ -64,8 +64,11 @@ class LoginFlowTest {
             assertEquals("Truck name is required.", find(tabs, "settings.message", JLabel.class).getText());
             text(tabs, "settings.truckName", "Taco Palace");
             text(tabs, "settings.cuisine", "Mexican");
+            assertEquals("Taco Time", find(root, "shell.truckName", JLabel.class).getText());
             find(tabs, "settings.saveTruck", JButton.class).doClick();
             assertEquals("Truck saved.", find(tabs, "settings.message", JLabel.class).getText());
+            assertEquals("Taco Palace", find(root, "shell.truckName", JLabel.class).getText(),
+                    "The app bar shows the new name without logging in again.");
 
             find(tabs, "settings.logout", JButton.class).doClick();
             assertNull(findOrNull(root, JTabbedPane.class));
