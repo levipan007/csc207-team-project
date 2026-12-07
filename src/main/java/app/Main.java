@@ -1,9 +1,11 @@
 package app;
 
+import data_access.SupabaseAccountDataAccessObject;
 import data_access.SupabaseClient;
 import data_access.SupabaseCompletedSalesDataAccessObject;
 import data_access.SupabaseConfig;
 import data_access.SupabaseMenuDataAccessObject;
+import data_access.SupabaseOrderDataAccessObject;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Optional;
@@ -85,7 +87,8 @@ public final class Main {
         System.out.println("Using Supabase storage at " + config.get().getUrl());
         final SupabaseClient client = new SupabaseClient(config.get());
         return new AppBuilder(dataDirectory, truckId, null,
-                new SupabaseMenuDataAccessObject(client), new SupabaseCompletedSalesDataAccessObject(client));
+                new SupabaseMenuDataAccessObject(client), new SupabaseCompletedSalesDataAccessObject(client),
+                new SupabaseAccountDataAccessObject(client), new SupabaseOrderDataAccessObject(client));
     }
 
     private static AppBuilder json(Path dataDirectory, String truckId) {

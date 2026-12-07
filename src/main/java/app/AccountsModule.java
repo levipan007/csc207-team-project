@@ -1,7 +1,6 @@
 package app;
 
 import data_access.AccountDataAccess;
-import data_access.JsonAccountDataAccessObject;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.accounts.edit_profile.EditProfileController;
 import interface_adapter.accounts.edit_profile.EditProfilePresenter;
@@ -48,7 +47,7 @@ public final class AccountsModule implements AppModule {
 
     public AccountsModule(AppContext context) {
         this.context = Objects.requireNonNull(context);
-        this.accountDataAccess = new JsonAccountDataAccessObject(context.getDataDirectory());
+        this.accountDataAccess = context.getAccountDataAccess();
     }
 
     /** Adds the login and sign up screens to the app's card panel. */

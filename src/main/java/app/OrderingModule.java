@@ -1,7 +1,6 @@
 package app;
 
 import audio.SpeechOrderAnnouncer;
-import data_access.JsonOrderDataAccessObject;
 import data_access.MenuDataAccess;
 import data_access.OrderDataAccess;
 import interface_adapter.ordering.cancel_order.CancelOrderController;
@@ -56,8 +55,8 @@ import view.ordering.NewOrderView;
  * "Cooking" tabs. Owns the shared order board and the order storage, and exposes
  * them to other modules (e.g. priority ranking) through getters.
  *
- * <p>Orders are always kept in orders.json in the data folder, even when the menu
- * and sales use Supabase.
+ * <p>Orders use the same storage as everything else: Supabase when it's set up,
+ * otherwise orders.json in the data folder.
  *
  * <p>Loading the menu and the open orders can mean a Supabase request, so it runs
  * on a background thread, and the results are handed back to the Swing thread.
@@ -102,7 +101,7 @@ public final class OrderingModule implements AppModule {
         this.cancelConfirmation = cancelConfirmation;
         this.clock = Objects.requireNonNull(clock);
         this.announcer = Objects.requireNonNull(announcer);
-        this.orderDataAccess = new JsonOrderDataAccessObject(context.getDataDirectory());
+        this.orderDataAccess = context.getOrderDataAccess();
     }
 
     /** The one order board shared by the ordering presenters, the cooking screen and the priority ranking. */
