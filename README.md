@@ -11,7 +11,7 @@ Team: Talha Efe Ustun, Yiwei (Levi) Pan, Sophie Shu, and Heng Zhu.
 | --- | --- | --- |
 | Talha | Accounts and audio | Login, sign-up, log out, and editing the owner's profile and truck details; spoken ready-order announcements. |
 | Levi | Menu management and sales summary | Adding, editing, and archiving menu items, changing availability, categories and prep times, and viewing a sales summary. |
-| Heng | Recommendations and analytics | Order-priority recommendations, ranked items, sales insights such as busiest hours, and weekly earnings reports. |
+| Heng | Recommendations and analytics | Ranking menu items by sales, and weekly earnings reports. |
 | Sophie | Ordering and order lifecycle | Taking, editing, cancelling, and completing orders; moving orders through cooking to ready; the app's visual design. |
 
 These features connect through shared menu and order data. Menu management and
@@ -139,18 +139,18 @@ Next is saving orders and the Place order use case.
 
 ## Heng's part: recommendations and analytics
 
-User story: As a truck owner, I want the app to suggest which order to cook next
-and to show my best-selling items, busiest hours and weekly earnings, so that
-customers don't wait too long and I can plan stock and staffing.
+User story: As a truck owner, I want to see which menu items sell best and how much
+I earn each week, so that I can plan my stock and tell whether business is growing.
 
 Use cases (lead: Heng):
 
 | Use case | Status | What happens | When it fails |
 | --- | --- | --- | --- |
-| Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | No sales in the period shows "No sales to rank in this period."; trending with no sales in the period before shows "There is no previous data to compare to."; sales that can't be loaded show an error. |
-| Tentative priority | Planned | Open orders are ranked by which to cook next, each with a short reason. | No open orders shows an empty list. |
-| Sales insights | Planned | Orders and revenue per hour, and average order value per day. | No sales shows zeros. |
+| Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | No sales in the period empties the table and shows "No sales in this period."; trending with no sales in the period before empties the table and shows "There is no previous data to compare to."; sales that can't be loaded show an error and keep the last ranking on screen. |
 | Weekly earnings | **Done** | Owner opens Analysis → Weekly earnings and picks this week, last week, 2 or 3 weeks ago. Revenue for each day (Monday to Sunday), the week's total and the change from the week before (in dollars and percent) are shown. | Days without sales show $0.00; no sales in the week before shows "No prior data"; sales that can't be loaded show an error. |
+
+Future work, not built: suggesting which open order to cook next, and hourly
+sales insights such as the busiest hours.
 
 Rank items can sort four ways:
 
@@ -161,8 +161,9 @@ Rank items can sort four ways:
   just before, so new favourites rise to the top and fading items sink.
 
 Ties are broken by the other number (revenue or units), then by item, so the order
-never changes between refreshes. An item that sold last period but not this one
-still appears, with 0 units, so trending can show it dropping.
+never changes between refreshes. Units sold, Revenue and Least sold list only the
+items sold in the chosen period. Only Trending looks at the period before: an item
+that sold then but not now appears with 0 units, so it can be seen dropping.
 
 Weeks run Monday to Sunday. Like Rank items, Weekly earnings uses the computer's
 time zone, so a sale late on Sunday evening counts for Sunday, not Monday.
