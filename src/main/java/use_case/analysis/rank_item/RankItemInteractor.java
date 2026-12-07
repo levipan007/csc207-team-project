@@ -127,6 +127,8 @@ public final class RankItemInteractor implements RankItemInputBoundary {
 
         Set<String> itemIds = new HashSet<>(units.keySet());
         itemIds.addAll(previousUnits.keySet());
+        // gives one ItemSalesTotal(itemId, name, unitsSold, revenueCents, previousUnitsSold) per item:
+        //   ItemSalesTotal("taco",  "Taco",   5, 2500, 4)
         List<ItemSalesTotal> itemTotals = new ArrayList<>();
         for (String itemId : itemIds) {
             itemTotals.add(new ItemSalesTotal(itemId, names.get(itemId),

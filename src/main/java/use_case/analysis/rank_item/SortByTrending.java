@@ -1,7 +1,7 @@
 package use_case.analysis.rank_item;
 
 /** Sort key "trending": biggest rise in units sold compared with the previous period first. */
-public final class SortByTrending implements SortRanking {
+public final class SortByTrending extends TieBreakingSort {
 
     @Override
     public boolean usesPreviousPeriod() {
@@ -10,20 +10,16 @@ public final class SortByTrending implements SortRanking {
     }
 
     @Override
-    public int compare(ItemSalesTotal a, ItemSalesTotal b) {
+    protected int primary(ItemSalesTotal a, ItemSalesTotal b) {
         // Biggest rise first: change = units this period minus units last period.
         // A drop is negative, so falling items go to the bottom.
-        int byChange = Integer.compare(change(b), change(a));
-        if (byChange != 0) {
-            return byChange;
-        }
+        return Integer.compare(change(b), change(a));
+    }
+
+    @Override
+    protected int secondary(ItemSalesTotal a, ItemSalesTotal b) {
         // Same change: more units this period first.
-        int byUnits = Integer.compare(b.getUnitsSold(), a.getUnitsSold());
-        if (byUnits != 0) {
-            return byUnits;
-        }
-        // Still tied: item ID, so two different items never count as equal.
-        return a.getItemId().compareTo(b.getItemId());
+        return Integer.compare(b.getUnitsSold(), a.getUnitsSold());
     }
 
     /** How many more units sold this period than last period (negative if fewer). */
