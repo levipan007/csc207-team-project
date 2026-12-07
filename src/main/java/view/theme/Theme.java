@@ -25,6 +25,8 @@ public final class Theme {
     public static final Color BG_ACCENT = hex(0xE86B1F);
     public static final Color BG_DANGER_SUBTLE = hex(0xFCE8E8);
     public static final Color BG_SUCCESS_SUBTLE = hex(0xE3F4E8);
+    /** Selected rows and text. */
+    public static final Color BG_ACCENT_SUBTLE = hex(0xFDEDE3);
     public static final Color BG_WARNING_SUBTLE = hex(0xFFF2CC);
     public static final Color TEXT_PRIMARY = hex(0x1F1F21);
     public static final Color TEXT_SECONDARY = hex(0x6B6E75);
