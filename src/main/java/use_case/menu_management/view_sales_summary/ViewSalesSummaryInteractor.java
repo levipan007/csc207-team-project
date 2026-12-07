@@ -59,6 +59,7 @@ public final class ViewSalesSummaryInteractor implements ViewSalesSummaryInputBo
 
     private ViewSalesSummaryOutputData summarize(ViewSalesSummaryInputData inputData) {
         final List<CompletedSale> sales = new ArrayList<>(dataAccess.findCompletedSales(inputData.getTruckId()));
+        // Later purchases replace earlier names below. Equal times use the greater sale ID's name.
         sales.sort(Comparator.comparing(CompletedSale::getCompletedAt).thenComparing(CompletedSale::getId));
         final Map<String, TopItemData> totals = new HashMap<>();
         long revenue = 0;
@@ -75,16 +76,21 @@ public final class ViewSalesSummaryInteractor implements ViewSalesSummaryInputBo
                 final long lineRevenue = line.getLineTotalCents();
                 revenue = Math.addExact(revenue, lineRevenue);
                 itemCount = Math.addExact(itemCount, line.getQuantity());
+                long quantity = line.getQuantity();
+                long itemRevenue = lineRevenue;
                 final TopItemData previous = totals.get(line.getItemId());
-                final long quantity = Math.addExact(previous == null ? 0 : previous.getQuantity(), line.getQuantity());
-                final long itemRevenue = Math.addExact(previous == null ? 0 : previous.getRevenueCents(), lineRevenue);
+                if (previous != null) {
+                    quantity = Math.addExact(previous.getQuantity(), quantity);
+                    itemRevenue = Math.addExact(previous.getRevenueCents(), itemRevenue);
+                }
                 totals.put(line.getItemId(), new TopItemData(line.getItemId(), line.getNameAtPurchase(),
                         quantity, itemRevenue));
             }
         }
         final List<TopItemData> topItems = new ArrayList<>(totals.values());
-        topItems.sort(Comparator.comparingLong(TopItemData::getQuantity).reversed()
-                .thenComparing(Comparator.comparingLong(TopItemData::getRevenueCents).reversed())
+        final Comparator<TopItemData> mostUnitsFirst = Comparator.comparingLong(TopItemData::getQuantity).reversed();
+        final Comparator<TopItemData> mostRevenueFirst = Comparator.comparingLong(TopItemData::getRevenueCents).reversed();
+        topItems.sort(mostUnitsFirst.thenComparing(mostRevenueFirst)
                 .thenComparing(TopItemData::getItemId));
         return new ViewSalesSummaryOutputData(revenue, orderCount, itemCount, topItems);
     }

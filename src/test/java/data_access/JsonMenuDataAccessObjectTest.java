@@ -87,14 +87,34 @@ class JsonMenuDataAccessObjectTest {
     }
 
     @Test
-    void oldFilesWithoutCategoryOrPrepTimeStillLoad() throws IOException {
-        Files.writeString(directory.resolve("menu.json"), "{\"schemaVersion\":1,\"items\":[{\"id\":\"a\","
+    void editingALegacyItemPreservesMixedRecordsAfterRestart() throws IOException {
+        final JSONObject document = new JSONObject("{\"schemaVersion\":1,\"items\":[{\"id\":\"a\","
                 + "\"truckId\":\"truck-a\",\"name\":\"Taco\",\"description\":\"\",\"priceCents\":1250,"
                 + "\"imageReference\":\"\",\"available\":true,\"archived\":false}]}");
-        final MenuItem item = new JsonMenuDataAccessObject(directory).get("a");
-        assertEquals("Taco", item.getName());
-        assertEquals("Other", item.getCategory());
-        assertEquals(0, item.getPrepTimeMinutes());
+        final JSONArray rows = document.getJSONArray("items");
+        rows.put(new JSONObject(rows.getJSONObject(0).toString()).put("id", "b").put("name", "Soup")
+                .put("category", "Sides").put("prepTimeMinutes", 5));
+        Files.writeString(directory.resolve("menu.json"), document.toString());
+        final JsonMenuDataAccessObject dao = new JsonMenuDataAccessObject(directory);
+        final MenuItem legacyItem = dao.get("a");
+        assertEquals("Other", legacyItem.getCategory());
+        assertEquals(0, legacyItem.getPrepTimeMinutes());
+
+        dao.save(legacyItem.withDetails("Updated taco", "New filling", 1500, "taco.png"));
+
+        final JsonMenuDataAccessObject restarted = new JsonMenuDataAccessObject(directory);
+        assertEquals(2, restarted.getAllForTruck("truck-a").size());
+        final MenuItem edited = restarted.get("a");
+        assertEquals("a", edited.getId());
+        assertEquals("Updated taco", edited.getName());
+        assertEquals("New filling", edited.getDescription());
+        assertEquals(1500, edited.getPriceCents());
+        assertEquals("taco.png", edited.getImageReference());
+        assertEquals("Other", edited.getCategory());
+        assertEquals(0, edited.getPrepTimeMinutes());
+        assertEquals("Soup", restarted.get("b").getName());
+        assertEquals("Sides", restarted.get("b").getCategory());
+        assertEquals(5, restarted.get("b").getPrepTimeMinutes());
     }
 
     @Test

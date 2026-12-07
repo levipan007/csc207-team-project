@@ -65,6 +65,25 @@ class JsonCompletedSalesDataAccessObjectTest {
     }
 
     @Test
+    void invalidPurchaseNumbersFailWithoutReturningPartialHistoryOrChangingTheFile() throws IOException {
+        final JsonCompletedSalesDataAccessObject dao = new JsonCompletedSalesDataAccessObject(directory);
+        final Path file = directory.resolve("completed-sales.json");
+        final Object[][] invalidNumbers = {{"quantity", "2"}, {"quantity", 1.5},
+            {"quantity", (long) Integer.MAX_VALUE + 1}, {"unitPriceCents", "1200"},
+            {"unitPriceCents", 12.5}, {"unitPriceCents", Long.MAX_VALUE}};
+        for (Object[] invalid : invalidNumbers) {
+            final JSONObject badSale = sale("bad", "truck-a");
+            badSale.getJSONArray("lines").getJSONObject(0).put((String) invalid[0], invalid[1]);
+            writeSales(new JSONArray().put(sale("good", "truck-a")).put(badSale));
+            final String beforeRead = Files.readString(file);
+
+            assertThrows(DataAccessException.class, () -> dao.findCompletedSales("truck-a"),
+                    invalid[0] + "=" + invalid[1]);
+            assertEquals(beforeRead, Files.readString(file));
+        }
+    }
+
+    @Test
     void aDirectoryInPlaceOfTheSalesFileIsAStorageFailure() throws IOException {
         Files.createDirectory(directory.resolve("completed-sales.json"));
         assertThrows(DataAccessException.class,

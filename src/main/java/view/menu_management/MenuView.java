@@ -122,6 +122,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         add(message, BorderLayout.SOUTH);
         viewModel.addListener(this);
         lastChange = viewModel.getState().getSuccessfulChange();
+        filterRows();
         render();
     }
 
@@ -316,7 +317,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
 
     private void editSelected() {
         MenuItemData item = selected();
-        if (item != null && !item.isArchived()) {
+        if (canModify(item)) {
             editingId = item.getId();
             editorTitle.setText("Edit menu item");
             saveButton.setText("Save changes");
@@ -333,14 +334,14 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
 
     private void changeSelectedAvailability() {
         MenuItemData item = selected();
-        if (item != null && !item.isArchived()) {
+        if (canModify(item)) {
             availabilityController.execute(item.getId(), !item.isAvailable());
         }
     }
 
     private void archiveSelected() {
         MenuItemData item = selected();
-        if (item != null && !item.isArchived() && confirmArchive.test(item.getName())) {
+        if (canModify(item) && confirmArchive.test(item.getName())) {
             archiveController.execute(item.getId());
         }
     }
@@ -411,9 +412,13 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         return row < 0 ? null : tableModel.getItem(table.convertRowIndexToModel(row));
     }
 
+    private static boolean canModify(MenuItemData item) {
+        return item != null && !item.isArchived();
+    }
+
     private void updateActions() {
         MenuItemData item = selected();
-        boolean editable = item != null && !item.isArchived();
+        boolean editable = canModify(item);
         editButton.setEnabled(editable);
         archiveButton.setEnabled(editable);
         availabilityButton.setEnabled(editable);
@@ -447,7 +452,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         String selectedId = selection == null ? null : selection.getId();
         MenuState state = viewModel.getState();
         tableModel.setItems(state.getItems());
-        filterRows();
         if (selectedId != null) {
             for (int row = 0; row < tableModel.getRowCount(); row++) {
                 if (tableModel.getItem(row).getId().equals(selectedId)) {
@@ -505,8 +509,10 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         private final String[] columns = {"Item", "Price", "Availability", "Description", "Category", "Prep (min)"};
         private List<MenuItemData> items = new ArrayList<>();
         void setItems(List<MenuItemData> value) {
-            items = new ArrayList<>(value);
-            fireTableDataChanged();
+            if (!items.equals(value)) {
+                items = new ArrayList<>(value);
+                fireTableDataChanged();
+            }
         }
         MenuItemData getItem(int row) { return items.get(row); }
         @Override

@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
@@ -126,6 +127,32 @@ class MenuViewTest {
     }
 
     @Test
+    void failedEditKeepsDraftAndSelectionWithoutResettingTheTable() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Harness h = new Harness(true);
+            h.list(item());
+            h.table().setRowSelectionInterval(0, 0);
+            button(h.view, "menu.edit").doClick();
+            text(h.view, "menu.name").setText("Burger draft");
+            text(h.view, "menu.price").setText("-1");
+            button(h.view, "menu.save").doClick();
+            assertEquals("item-1", h.edit.get().getItemId());
+            AtomicInteger tableChanges = new AtomicInteger();
+            h.table().getModel().addTableModelListener(event -> tableChanges.incrementAndGet());
+
+            new EditMenuItemPresenter(h.model).prepareFailView("Price must be greater than zero.");
+
+            assertEquals(0, tableChanges.get(), "An error message should not reset unchanged menu rows.");
+            assertEquals(0, h.table().getSelectedRow());
+            assertEquals("Burger", h.table().getValueAt(0, 0));
+            assertEquals("Burger draft", text(h.view, "menu.name").getText());
+            assertEquals("-1", text(h.view, "menu.price").getText());
+            assertEquals("Price must be greater than zero.",
+                    ((JTextArea) find(h.view, "menu.message")).getText());
+        });
+    }
+
+    @Test
     void searchAndNumericPriceSortingKeepActionsAttachedToCorrectRow() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             Harness h = new Harness(true);
@@ -142,6 +169,42 @@ class MenuViewTest {
             text(h.view, "menu.search").setText("nothing matches");
             assertEquals(0, h.table().getRowCount());
             assertFalse(button(h.view, "menu.edit").isEnabled());
+        });
+    }
+
+    @Test
+    void refreshKeepsSelectedItemAfterSortingAndCombinedFilters() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Harness h = new Harness(true);
+            MenuItem combo = new MenuItem("combo", "truck-A", "Burger combo", "", 1000, "", true, false);
+            MenuItem archived = new MenuItem("old", "truck-A", "Old burger", "", 500, "", false, true);
+            MenuItem drink = new MenuItem("drink", "truck-A", "Drink", "", 100, "", true, false);
+            ViewMenuPresenter presenter = new ViewMenuPresenter(h.model);
+            presenter.prepareSuccessView(new ViewMenuOutputData(Arrays.asList(
+                    new MenuItemData(combo), new MenuItemData(item()),
+                    new MenuItemData(archived), new MenuItemData(drink))));
+            text(h.view, "menu.search").setText("burger");
+            JCheckBox showArchived = (JCheckBox) find(h.view, "menu.showArchived");
+            showArchived.doClick();
+            h.table().getRowSorter().toggleSortOrder(1);
+            assertEquals(3, h.table().getRowCount());
+            assertEquals("Burger", h.table().getValueAt(1, 0));
+            h.table().setRowSelectionInterval(1, 1);
+
+            MenuItem repriced = item().withDetails("Burger", "With lettuce", 1250, "");
+            presenter.prepareSuccessView(new ViewMenuOutputData(Arrays.asList(
+                    new MenuItemData(repriced), new MenuItemData(drink),
+                    new MenuItemData(combo), new MenuItemData(archived))));
+            assertEquals(3, h.table().getRowCount());
+            assertEquals(2, h.table().getSelectedRow());
+            assertEquals("Burger", h.table().getValueAt(2, 0));
+            assertEquals(1250L, h.table().getValueAt(2, 1));
+            button(h.view, "menu.availability").doClick();
+            assertEquals("item-1", h.availability.get().getItemId());
+
+            showArchived.doClick();
+            assertEquals(2, h.table().getRowCount());
+            assertEquals("Burger", h.table().getValueAt(h.table().getSelectedRow(), 0));
         });
     }
 
