@@ -44,7 +44,7 @@ create table if not exists sale_lines (
 -- Suggestions only: each area's owner can change or replace these.
 -- ---------------------------------------------------------------------------
 
--- Accounts (Talha)
+-- Accounts (Talha). owners.username is stored lower case.
 create table if not exists trucks (
     id       text primary key,
     owner_id text not null,
@@ -63,15 +63,20 @@ create table if not exists owners (
 
 -- Ordering (Sophie)
 create table if not exists orders (
-    id         text primary key,
-    truck_id   text        not null,
-    number     integer     not null,
-    status     text        not null,
-    notes      text        not null default '',
-    placed_at  timestamptz not null default now(),
-    updated_at timestamptz not null default now()
+    id           text primary key,
+    truck_id     text        not null,
+    number       integer     not null,
+    status       text        not null,
+    notes        text        not null default '',
+    placed_at    timestamptz not null default now(),
+    ready_at     timestamptz,
+    completed_at timestamptz,
+    updated_at   timestamptz not null default now()
 );
 create index if not exists orders_truck_id_idx on orders (truck_id);
+-- Projects created from an older copy of this file: add the newer columns.
+alter table orders add column if not exists ready_at timestamptz;
+alter table orders add column if not exists completed_at timestamptz;
 
 create table if not exists order_items (
     order_id         text    not null references orders (id) on delete cascade,
@@ -80,8 +85,10 @@ create table if not exists order_items (
     name_at_order    text    not null,
     unit_price_cents bigint  not null,
     quantity         integer not null check (quantity > 0),
+    note             text    not null default '',
     primary key (order_id, line_no)
 );
+alter table order_items add column if not exists note text not null default '';
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security

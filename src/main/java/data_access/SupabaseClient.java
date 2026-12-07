@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 
 /** A small client for Supabase's REST API (PostgREST), shared by the Supabase data access objects. */
@@ -89,6 +90,23 @@ public final class SupabaseClient {
                 .POST(HttpRequest.BodyPublishers.ofString(row.toString(), StandardCharsets.UTF_8))
                 .build();
         send(request, table);
+    }
+
+    /** Deletes the rows matching a PostgREST filter such as {@code order_id=eq.abc&line_no=gt.2}. */
+    void delete(String table, String query) {
+        if (query == null || query.isEmpty()) {
+            throw new IllegalArgumentException("A delete needs a filter, so it can never empty a table.");
+        }
+        final HttpRequest request = base(table, query)
+                .header("Prefer", "return=minimal")
+                .DELETE()
+                .build();
+        send(request, table);
+    }
+
+    /** A PostgREST filter value for a timestamp, URL-encoded: {@code gte.<instant>} and so on. */
+    static String time(String operator, Instant instant) {
+        return operator + "." + URLEncoder.encode(instant.toString(), StandardCharsets.UTF_8);
     }
 
     /** A PostgREST equality filter value, URL-encoded: {@code eq.<value>}. */
