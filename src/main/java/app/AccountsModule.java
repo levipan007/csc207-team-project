@@ -90,7 +90,7 @@ public final class AccountsModule implements AppModule {
         logoutController = null;
         if (viewManagerModel != null) {
             logoutController = new LogoutController(new LogoutInteractor(new LogoutPresenter(
-                    viewManagerModel, loggedInViewModel, loginViewModel, context.getSession())));
+                    viewManagerModel, loggedInViewModel, loginViewModel, context.getSession()), accountDataAccess));
         }
         else {
             // Development mode (--truck-id): nobody went through the login screen.

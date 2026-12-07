@@ -2,18 +2,31 @@ package data_access;
 
 import entity.Owner;
 import entity.Truck;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import use_case.accounts.PasswordHasher;
 import use_case.shared.DataAccessException;
 
 /**
  * Stores owners and trucks in the Supabase {@code owners} and {@code trucks} tables,
- * with the same rules as the JSON storage: usernames are kept lower case, a taken
- * username is refused, and an owner and their truck must point at each other.
- * Only the password hash is stored, never the password.
+ * and leaves passwords to Supabase Auth: no password or hash is ever stored in our
+ * tables. Each username becomes a stand-in email for Auth (see {@link #authEmail}).
+ *
+ * <p>Logging in gives the {@link SupabaseClient} the owner's access token, and the
+ * database's row-level security then only shows and accepts that owner's own rows.
+ * Until then, the only thing the app can ask is whether a username is taken.
  */
 public final class SupabaseAccountDataAccessObject implements AccountDataAccess {
+    /**
+     * Owner needs a non-blank hash, but Supabase owners have none. This placeholder
+     * never matches a password, since PBKDF2 hashes start with "pbkdf2$".
+     */
+    static final String NO_HASH = "supabase-auth";
+    private static final String DOMAIN = "trucktrack.app";
+    private static final Pattern PLAIN = Pattern.compile("[a-z0-9._-]+");
     private static final String OWNERS = "owners";
     private static final String TRUCKS = "trucks";
 
@@ -23,9 +36,47 @@ public final class SupabaseAccountDataAccessObject implements AccountDataAccess 
         this.client = Objects.requireNonNull(client, "A Supabase client is required.");
     }
 
+    /**
+     * The email Supabase Auth knows this username by. Simple usernames read as
+     * themselves ("sophie@trucktrack.app"); anything else is spelled out in hex, so
+     * every username maps to exactly one valid email.
+     */
+    static String authEmail(String username) {
+        final String clean = username.trim().toLowerCase();
+        if (PLAIN.matcher(clean).matches()) {
+            return clean + "@" + DOMAIN;
+        }
+        final StringBuilder hex = new StringBuilder("u-");
+        for (byte value : clean.getBytes(StandardCharsets.UTF_8)) {
+            hex.append(String.format("%02x", value));
+        }
+        return hex + "@" + DOMAIN;
+    }
+
     @Override
     public boolean existsByUsername(String username) {
-        return getByUsername(username) != null;
+        if (username == null) {
+            return false;
+        }
+        final String reply = client.rpc("username_taken",
+                new JSONObject().put("p_username", username.trim().toLowerCase())).trim();
+        if (!"true".equals(reply) && !"false".equals(reply)) {
+            throw new DataAccessException("Supabase returned an unreadable username check.");
+        }
+        return "true".equals(reply);
+    }
+
+    @Override
+    public Owner authenticate(String username, String rawPassword, PasswordHasher hasher) {
+        if (username == null || rawPassword == null || !client.signIn(authEmail(username), rawPassword)) {
+            return null;
+        }
+        final Owner owner = getByUsername(username);
+        if (owner == null) {
+            // Signed up with Auth, but the owner row never got saved: treat as no account.
+            client.signOut();
+        }
+        return owner;
     }
 
     @Override
@@ -63,40 +114,51 @@ public final class SupabaseAccountDataAccessObject implements AccountDataAccess 
     @Override
     public void saveOwner(Owner owner) {
         Objects.requireNonNull(owner, "An owner is required.");
-        if (getTruck(owner.getTruckId()) == null) {
-            throw new DataAccessException("The owner's truck is missing.");
-        }
-        checkUsernameFree(owner);
         client.upsert(OWNERS, ownerRow(owner));
     }
 
     @Override
     public void saveTruck(Truck truck) {
         Objects.requireNonNull(truck, "A truck is required.");
-        if (getOwner(truck.getOwnerId()) == null) {
-            throw new DataAccessException("The truck's owner is missing.");
-        }
         client.upsert(TRUCKS, truckRow(truck));
     }
 
+    /** Supabase needs the password to create the login; sign up calls the three-argument save. */
     @Override
     public void save(Owner owner, Truck truck) {
+        throw new DataAccessException("Saving a new Supabase account needs the password.");
+    }
+
+    /**
+     * Registers the login with Supabase Auth, then saves the owner and truck as that
+     * user. If an earlier sign-up created the login but failed before saving the
+     * rows, the same username and password finish it instead of being stuck.
+     */
+    @Override
+    public void save(Owner owner, Truck truck, String rawPassword) {
         Objects.requireNonNull(owner, "An owner is required.");
         Objects.requireNonNull(truck, "A truck is required.");
         if (!owner.getTruckId().equals(truck.getId()) || !truck.getOwnerId().equals(owner.getId())) {
             throw new DataAccessException("The owner and truck do not belong together.");
         }
-        checkUsernameFree(owner);
-        // The owner first: the table's unique username also stops two sign-ups racing.
-        client.upsert(OWNERS, ownerRow(owner));
-        client.upsert(TRUCKS, truckRow(truck));
-    }
-
-    private void checkUsernameFree(Owner owner) {
-        final Owner holder = getByUsername(owner.getUsername());
-        if (holder != null && !holder.getId().equals(owner.getId())) {
+        final String email = authEmail(owner.getUsername());
+        if (client.signUp(email, rawPassword) == null && !client.signIn(email, rawPassword)) {
             throw new DataAccessException("That username is already taken.");
         }
+        try {
+            // The owner first: the truck row must point at an existing owner.
+            client.upsert(OWNERS, ownerRow(owner));
+            client.upsert(TRUCKS, truckRow(truck));
+        }
+        finally {
+            // Sign up ends on the login screen, so don't stay logged in.
+            client.signOut();
+        }
+    }
+
+    @Override
+    public void endSession() {
+        client.signOut();
     }
 
     private static Owner firstOwner(JSONArray rows) {
@@ -105,19 +167,20 @@ public final class SupabaseAccountDataAccessObject implements AccountDataAccess 
         }
         try {
             final JSONObject row = rows.getJSONObject(0);
-            return new Owner(JsonFileStore.string(row, "id"), JsonFileStore.string(row, "username"),
-                    JsonFileStore.string(row, "password_hash"), row.optString("display_name", ""),
-                    row.optString("email", ""), JsonFileStore.string(row, "truck_id"));
+            return new Owner(JsonFileStore.string(row, "id"), JsonFileStore.string(row, "username"), NO_HASH,
+                    row.optString("display_name", ""), row.optString("email", ""),
+                    JsonFileStore.string(row, "truck_id"));
         }
         catch (RuntimeException exception) {
             throw new DataAccessException("Supabase returned a malformed owner.", exception);
         }
     }
 
+    /** No password or hash: Supabase Auth keeps the login, and auth_user_id is filled in by the database. */
     private static JSONObject ownerRow(Owner owner) {
         return new JSONObject().put("id", owner.getId()).put("username", owner.getUsername())
-                .put("password_hash", owner.getPasswordHash()).put("display_name", owner.getDisplayName())
-                .put("email", owner.getEmail()).put("truck_id", owner.getTruckId());
+                .put("display_name", owner.getDisplayName()).put("email", owner.getEmail())
+                .put("truck_id", owner.getTruckId());
     }
 
     private static JSONObject truckRow(Truck truck) {

@@ -16,7 +16,8 @@ import javax.swing.UIManager;
 /** Starts TruckTrack. Use --truck-id to skip the login screen while developing. */
 public final class Main {
     private static final String USAGE = "TruckTrack: --data-dir PATH --truck-id ID --storage json|supabase\n"
-            + "  Starts on the login screen. Giving --truck-id skips login (development mode).\n"
+            + "  Starts on the login screen. Giving --truck-id skips login (development mode,\n"
+            + "  always local JSON storage).\n"
             + "  --storage defaults to supabase when SUPABASE_URL and SUPABASE_ANON_KEY are set\n"
             + "  (in the environment or ./.env), otherwise json.";
 
@@ -56,6 +57,15 @@ public final class Main {
             else {
                 throw new IllegalArgumentException("--storage must be json or supabase.");
             }
+        }
+        if (!requireLogin) {
+            // Supabase only shows a truck's rows to its logged-in owner, so skipping
+            // login means local files.
+            if ("supabase".equals(storage)) {
+                throw new IllegalArgumentException("--truck-id skips login, and Supabase needs a login. "
+                        + "Leave out --truck-id, or use --storage json.");
+            }
+            storage = "json";
         }
         final AppBuilder builder = chooseStorage(dataDirectory, truckId, storage);
         final boolean startWithLogin = requireLogin;

@@ -34,8 +34,8 @@ public class LoginInteractor implements LoginInputBoundary {
         Owner owner;
         Truck truck;
         try {
-            owner = dataAccess.getByUsername(username);
-            if (owner == null || !passwordHasher.matches(input.getPassword(), owner.getPasswordHash())) {
+            owner = dataAccess.authenticate(username, input.getPassword(), passwordHasher);
+            if (owner == null) {
                 presenter.prepareFailView(WRONG_LOGIN);
                 return;
             }

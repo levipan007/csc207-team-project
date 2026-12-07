@@ -9,7 +9,8 @@ import use_case.shared.DataAccessException;
 
 /**
  * Creates a new owner account and their truck.
- * The raw password is hashed here and never saved.
+ * The raw password is hashed here and never saved. Storage that checks passwords
+ * itself (Supabase Auth) also gets the raw password, to register it there.
  */
 public class SignUpInteractor implements SignUpInputBoundary {
     public static final int MIN_PASSWORD_LENGTH = 8;
@@ -62,7 +63,7 @@ public class SignUpInteractor implements SignUpInputBoundary {
             owner = new Owner(ownerId, username, passwordHasher.hash(input.getPassword()),
                     input.getDisplayName(), input.getEmail(), truckId);
             truck = new Truck(truckId, ownerId, input.getTruckName(), input.getCuisine());
-            dataAccess.save(owner, truck);
+            dataAccess.save(owner, truck, input.getPassword());
         }
         catch (IllegalArgumentException exception) {
             presenter.prepareFailView(exception.getMessage());

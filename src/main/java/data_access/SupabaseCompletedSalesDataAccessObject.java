@@ -80,8 +80,10 @@ public final class SupabaseCompletedSalesDataAccessObject implements CompletedSa
     @Override
     public void saveSale(CompletedSale sale) {
         Objects.requireNonNull(sale, "A completed sale is required.");
+        // A sale has its order's ID, so order_id links the two for the dashboard views.
         client.upsert("completed_sales", new JSONObject().put("id", sale.getId())
-                .put("truck_id", sale.getTruckId()).put("completed_at", sale.getCompletedAt().toString()));
+                .put("truck_id", sale.getTruckId()).put("order_id", sale.getId())
+                .put("completed_at", sale.getCompletedAt().toString()));
         final List<SaleLine> lines = sale.getLines();
         for (int index = 0; index < lines.size(); index++) {
             final SaleLine line = lines.get(index);
