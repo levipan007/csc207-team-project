@@ -51,8 +51,12 @@ public final class EditMenuItemInteractor implements EditMenuItemInputBoundary {
         }
         final MenuItem updated;
         try {
-            updated = item.withDetails(inputData.getName(), inputData.getDescription(),
-                    MenuValidation.parsePriceCents(inputData.getPrice()), inputData.getImageReference());
+            final long priceCents = MenuValidation.parsePriceCents(inputData.getPrice());
+            final String category = Objects.requireNonNullElse(inputData.getCategory(), item.getCategory());
+            final int prepTime = inputData.getPrepTime() == null ? item.getPrepTimeMinutes()
+                    : MenuValidation.parsePrepTimeMinutes(inputData.getPrepTime());
+            updated = item.withDetails(inputData.getName(), inputData.getDescription(), priceCents,
+                    inputData.getImageReference(), category, prepTime);
         }
         catch (IllegalArgumentException exception) {
             presenter.prepareFailView(exception.getMessage());

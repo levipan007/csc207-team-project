@@ -87,14 +87,22 @@ class MenuViewTest {
     void editAvailabilityAndArchiveUseTheSelectedStableId() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             Harness h = new Harness(true);
-            h.list(item());
+            h.list(item().withDetails("Burger", "With lettuce", 950, "", "Burgers", 8));
             h.table().setRowSelectionInterval(0, 0);
             button(h.view, "menu.edit").doClick();
             assertEquals("9.50", text(h.view, "menu.price").getText());
+            assertEquals("Burgers", text(h.view, "menu.category").getText());
+            assertEquals("8", text(h.view, "menu.prepTime").getText());
+            assertTrue(text(h.view, "menu.category").isEditable());
+            assertTrue(text(h.view, "menu.prepTime").isEditable());
             text(h.view, "menu.name").setText("Updated burger");
+            text(h.view, "menu.category").setText("Specials");
+            text(h.view, "menu.prepTime").setText("10");
             button(h.view, "menu.save").doClick();
             assertEquals("item-1", h.edit.get().getItemId());
             assertEquals("Updated burger", h.edit.get().getName());
+            assertEquals("Specials", h.edit.get().getCategory());
+            assertEquals("10", h.edit.get().getPrepTime());
             MenuItem updated = item().withDetails("Updated burger", "", 1200, "");
             new EditMenuItemPresenter(h.model).prepareSuccessView(
                     new EditMenuItemOutputData(new MenuItemData(updated)));
@@ -151,6 +159,28 @@ class MenuViewTest {
             assertEquals("", text(h.view, "menu.name").getText());
             assertEquals("Add item", button(h.view, "menu.save").getText());
             assertTrue(button(h.view, "menu.save").isEnabled());
+        });
+    }
+
+    @Test
+    void showsCategoryAndSortsPrepTimeByMinutes() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Harness h = new Harness(true);
+            MenuItem taco = new MenuItem("taco", "truck-A", "Taco", "", 500, "", true, false, "Mains", 12);
+            MenuItem juice = new MenuItem("juice", "truck-A", "Juice", "", 400, "", true, false, "Drinks", 3);
+            new ViewMenuPresenter(h.model).prepareSuccessView(new ViewMenuOutputData(Arrays.asList(
+                    new MenuItemData(taco), new MenuItemData(juice))));
+
+            JTable table = h.table();
+            int category = table.getColumn("Category").getModelIndex();
+            int prepTime = table.getColumn("Prep (min)").getModelIndex();
+            table.getRowSorter().toggleSortOrder(prepTime);
+
+            assertEquals("Juice", table.getValueAt(0, 0));
+            assertEquals("Drinks", table.getValueAt(0, category));
+            assertEquals(3, table.getValueAt(0, prepTime));
+            assertEquals("Taco", table.getValueAt(1, 0));
+            assertEquals(12, table.getValueAt(1, prepTime));
         });
     }
 

@@ -190,6 +190,8 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         });
         table.getColumnModel().getColumn(2).setPreferredWidth(90);
         table.getColumnModel().getColumn(3).setPreferredWidth(210);
+        table.getColumnModel().getColumn(4).setPreferredWidth(100);
+        table.getColumnModel().getColumn(5).setPreferredWidth(90);
         table.getSelectionModel().addListSelectionListener(event -> updateActions());
         JScrollPane catalogue = new JScrollPane(table);
         catalogue.setColumnHeaderView(table.getTableHeader());
@@ -307,8 +309,8 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
             addController.execute(name.getText(), description.getText(), price.getText(), imageReference.getText(),
                     category.getText(), prepTime.getText());
         } else {
-            editController.execute(editingId, name.getText(), description.getText(),
-                    price.getText(), imageReference.getText());
+            editController.execute(editingId, name.getText(), description.getText(), price.getText(),
+                    imageReference.getText(), category.getText(), prepTime.getText());
         }
     }
 
@@ -323,8 +325,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
             price.setText(MoneyFormatter.input(item.getPriceCents()));
             category.setText(item.getCategory());
             prepTime.setText(Integer.toString(item.getPrepTimeMinutes()));
-            category.setEditable(false);
-            prepTime.setEditable(false);
             imageReference.setText(item.getImageReference());
             updateImagePreview();
             name.requestFocusInWindow();
@@ -362,8 +362,6 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         price.setText("");
         category.setText("");
         prepTime.setText("");
-        category.setEditable(true);
-        prepTime.setEditable(true);
         imageReference.setText("");
         updateImagePreview();
         name.requestFocusInWindow();
@@ -504,7 +502,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
     }
 
     private static final class MenuTableModel extends AbstractTableModel {
-        private final String[] columns = {"Item", "Price", "Availability", "Description"};
+        private final String[] columns = {"Item", "Price", "Availability", "Description", "Category", "Prep (min)"};
         private List<MenuItemData> items = new ArrayList<>();
         void setItems(List<MenuItemData> value) {
             items = new ArrayList<>(value);
@@ -518,7 +516,13 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         @Override
         public String getColumnName(int column) { return columns[column]; }
         @Override
-        public Class<?> getColumnClass(int column) { return column == 1 ? Long.class : String.class; }
+        public Class<?> getColumnClass(int column) {
+            switch (column) {
+                case 1: return Long.class;
+                case 5: return Integer.class;
+                default: return String.class;
+            }
+        }
         @Override
         public Object getValueAt(int row, int column) {
             MenuItemData item = items.get(row);
@@ -526,6 +530,8 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
                 case 0: return item.getName();
                 case 1: return item.getPriceCents();
                 case 2: return item.isArchived() ? "Archived" : item.isAvailable() ? "Available" : "Sold out";
+                case 4: return item.getCategory();
+                case 5: return item.getPrepTimeMinutes();
                 default: return item.getDescription();
             }
         }
