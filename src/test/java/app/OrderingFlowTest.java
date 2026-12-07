@@ -13,6 +13,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ class OrderingFlowTest {
     private JTabbedPane tabs;
     private JRootPane root;
     private Predicate<String> confirmation = label -> cancelAsked.add(label);
+    private Clock clock = CLOCK;
     private Container newOrder;
     private Container cooking;
 
@@ -191,7 +193,7 @@ class OrderingFlowTest {
             assertNotNull(find(root, "cooking.details.1", Container.class));
             assertEquals("$27.50", label(root, "cooking.details.total"));
             assertTrue(hasText(root, "$25.00"), "each line shows its price");
-            assertEquals("New · 0 min", label(root, "cooking.details.status"));
+            assertEquals("New · 0:00", label(root, "cooking.details.status"));
 
             button(root, "cooking.cancel.1").doClick();
             button(root, "cooking.keep.1").doClick();
@@ -223,6 +225,70 @@ class OrderingFlowTest {
             assertEquals("Settings", tabs.getTitleAt(tabs.getSelectedIndex()));
             assertNull(find(root, "shell.menu", Container.class), "choosing a screen closes the menu");
         });
+    }
+
+    @Test
+    void ticketTimersCountSecondsAndTurnYellowThenRedPastThePrepTime() throws Exception {
+        final MovableClock moving = new MovableClock(CLOCK.instant());
+        clock = moving;
+        SwingUtilities.invokeAndWait(() -> {
+            build();
+            tapCard("Burger");
+            tapCard("Pop");
+            button(newOrder, "order.place").doClick();
+            final view.ordering.CookingBoardView board = (view.ordering.CookingBoardView) cooking;
+
+            // The burger takes 8 minutes and the pop 0, so the order should take 8.
+            assertTimer("0:00", "on-time");
+            moving.advance(Duration.ofSeconds(7 * 60 + 59));
+            board.refreshTimers();
+            assertTimer("7:59", "on-time");
+            moving.advance(Duration.ofSeconds(1));
+            board.refreshTimers();
+            assertTimer("8:00", "late");
+            moving.advance(Duration.ofMinutes(2));
+            board.refreshTimers();
+            assertTimer("10:00", "very-late");
+
+            button(cooking, "cooking.action.1").doClick();
+            button(cooking, "cooking.action.1").doClick();
+            assertTimer("10:00", "neutral");
+        });
+    }
+
+    private void assertTimer(String text, String state) {
+        final JLabel timer = find(cooking, "cooking.timer.1", JLabel.class);
+        assertNotNull(timer);
+        assertEquals(text, timer.getText());
+        assertEquals(state, timer.getClientProperty("timer.state"));
+    }
+
+    /** A clock the test moves forward by hand. */
+    private static final class MovableClock extends Clock {
+        private Instant now;
+
+        MovableClock(Instant start) {
+            now = start;
+        }
+
+        void advance(Duration amount) {
+            now = now.plus(amount);
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 
     @Test
@@ -375,7 +441,7 @@ class OrderingFlowTest {
         final AppContext context = new AppContext(directory, session, menu,
                 new JsonCompletedSalesDataAccessObject(directory));
         tabs = new JTabbedPane();
-        new OrderingModule(context, confirmation, CLOCK, announced::add, loads, screen).addTabs(tabs);
+        new OrderingModule(context, confirmation, clock, announced::add, loads, screen).addTabs(tabs);
         // A root pane, as in a window, so the order details can open over the board.
         root = new JRootPane();
         root.getContentPane().add(tabs);

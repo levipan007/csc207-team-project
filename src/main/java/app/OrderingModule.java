@@ -12,8 +12,11 @@ import interface_adapter.ordering.finish_order.FinishOrderController;
 import interface_adapter.ordering.finish_order.FinishOrderPresenter;
 import interface_adapter.ordering.mark_ready.MarkReadyController;
 import interface_adapter.ordering.mark_ready.MarkReadyPresenter;
+import interface_adapter.ordering.new_order.MenuOption;
 import interface_adapter.ordering.new_order.NewOrderViewModel;
 import interface_adapter.ordering.order_board.OrderBoardViewModel;
+import interface_adapter.ordering.order_board.OrderTicketRow;
+import interface_adapter.ordering.order_board.TicketLine;
 import interface_adapter.ordering.place_order.PlaceOrderController;
 import interface_adapter.ordering.place_order.PlaceOrderPresenter;
 import interface_adapter.ordering.start_cooking.StartCookingController;
@@ -24,6 +27,8 @@ import interface_adapter.ordering.view_order_menu.ViewOrderMenuController;
 import interface_adapter.ordering.view_order_menu.ViewOrderMenuPresenter;
 import interface_adapter.session.CurrentSession;
 import java.time.Clock;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -141,7 +146,7 @@ public final class OrderingModule implements AppModule {
         final CookingBoardView cooking = new CookingBoardView(board, start, ready, finish, cancel, ticket -> {
             newOrder.startEditing(ticket);
             tabs.setSelectedComponent(newOrder);
-        }, cancelConfirmation, clock);
+        }, cancelConfirmation, clock, this::targetMinutes);
 
         tabs.addTab("New order", newOrder);
         tabs.addTab("Cooking", cooking);
@@ -153,6 +158,22 @@ public final class OrderingModule implements AppModule {
             }
         });
         reload.run();
+    }
+
+    /**
+     * How long an order should take: its slowest item's prep time from the Menu tab,
+     * since items cook side by side. Items no longer on the menu count as 0.
+     */
+    private int targetMinutes(OrderTicketRow ticket) {
+        final Map<String, Integer> prepTimes = new HashMap<>();
+        for (MenuOption option : newOrderViewModel.getState().getOptions()) {
+            prepTimes.put(option.getId(), option.getPrepTimeMinutes());
+        }
+        int longest = 0;
+        for (TicketLine line : ticket.getLines()) {
+            longest = Math.max(longest, prepTimes.getOrDefault(line.getMenuItemId(), 0));
+        }
+        return longest;
     }
 
     private static Executor backgroundThread() {

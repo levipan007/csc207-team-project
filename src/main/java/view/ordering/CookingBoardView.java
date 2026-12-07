@@ -19,9 +19,12 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -37,8 +40,9 @@ import view.theme.Theme;
 
 /**
  * The Figma "v2 / Cooking" board: New, In progress and Ready lanes of ticket
- * cards. It redraws whenever the shared order board changes, and every 30 seconds
- * so the elapsed times stay current. Each ticket has one button for the next step.
+ * cards. It redraws whenever the shared order board changes. Each ticket's timer
+ * counts up every second, green while it is under the order's prep time, yellow
+ * once it is over, and red from two minutes over. Each ticket has one button for the next step.
  * Clicking the ticket opens the order: the full receipt, and for new and
  * in-progress orders, Edit (on the New order tab) and Cancel.
  */
@@ -60,7 +64,9 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
     private final JLabel message = new JLabel(" ");
     private final JPanel[] laneBodies = new JPanel[LANES.length];
     private final JLabel[] laneCounts = new JLabel[LANES.length];
-    private final Timer ticker = new Timer(30_000, event -> stateChanged());
+    private final ToIntFunction<OrderTicketRow> targetMinutes;
+    private final List<TicketTimer> timers = new ArrayList<>();
+    private final Timer ticker = new Timer(1000, event -> refreshTimers());
     private Overlay details;
 
     /**
@@ -71,7 +77,18 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
                             MarkReadyController markReady, FinishOrderController finishOrder,
                             CancelOrderController cancelOrder, Consumer<OrderTicketRow> editOrder,
                             Predicate<String> cancelConfirmation, Clock clock) {
+        this(viewModel, startCooking, markReady, finishOrder, cancelOrder, editOrder, cancelConfirmation, clock,
+                row -> 0);
+    }
+
+    /** @param targetMinutes how long an order should take; 0 leaves its timer grey */
+    public CookingBoardView(OrderBoardViewModel viewModel, StartCookingController startCooking,
+                            MarkReadyController markReady, FinishOrderController finishOrder,
+                            CancelOrderController cancelOrder, Consumer<OrderTicketRow> editOrder,
+                            Predicate<String> cancelConfirmation, Clock clock,
+                            ToIntFunction<OrderTicketRow> targetMinutes) {
         super(new BorderLayout(0, 20));
+        this.targetMinutes = Objects.requireNonNull(targetMinutes);
         this.viewModel = Objects.requireNonNull(viewModel);
         this.startCooking = Objects.requireNonNull(startCooking);
         this.markReady = Objects.requireNonNull(markReady);
@@ -119,6 +136,7 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         final OrderBoardState state = viewModel.getState();
         message.setText(state.getMessage().isEmpty() ? " " : state.getMessage());
         message.setForeground(state.isError() ? Theme.TEXT_DANGER : Theme.TEXT_SECONDARY);
+        timers.clear();
         for (int index = 0; index < LANES.length; index++) {
             final JPanel body = laneBodies[index];
             body.removeAll();
@@ -196,13 +214,14 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         final JLabel number = new JLabel("#" + row.getOrderNumber());
         number.setFont(Theme.medium(42));
         number.setForeground(Theme.TEXT_PRIMARY);
-        final JLabel elapsed = new JLabel(elapsed(row));
-        elapsed.setFont(Theme.semibold(16));
-        elapsed.setForeground(Theme.TEXT_SECONDARY);
-        elapsed.setVerticalAlignment(JLabel.TOP);
-        elapsed.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        final TicketTimer timer = new TicketTimer(row, lane);
+        timers.add(timer);
+        final JPanel timerSlot = new JPanel(new BorderLayout());
+        timerSlot.setOpaque(false);
+        timerSlot.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        timerSlot.add(timer.pill, BorderLayout.NORTH);
         header.add(number, BorderLayout.WEST);
-        header.add(elapsed, BorderLayout.EAST);
+        header.add(timerSlot, BorderLayout.EAST);
         header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
         card.add(header);
         card.add(Box.createVerticalStrut(12));
@@ -234,21 +253,21 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         card.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent event) {
-                card.setStroke(Theme.BORDER_ACCENT, 2f);
+                card.setFill(Theme.BG_SURFACE_HOVER);
             }
 
             @Override
             public void mouseExited(MouseEvent event) {
                 // Moving onto the button inside the card also counts as leaving it.
                 if (!card.contains(event.getPoint())) {
-                    card.setStroke(null, 0f);
+                    card.setFill(Theme.BG_SURFACE);
                 }
             }
 
             @Override
             public void mouseReleased(MouseEvent event) {
                 if (card.contains(event.getPoint())) {
-                    card.setStroke(null, 0f);
+                    card.setFill(Theme.BG_SURFACE);
                     openDetails(row, lane);
                 }
             }
@@ -414,8 +433,79 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         return line;
     }
 
+    /** Updates every ticket's timer; the Swing timer calls this once a second. */
+    public void refreshTimers() {
+        for (TicketTimer timer : timers) {
+            timer.update();
+        }
+    }
+
     private String elapsed(OrderTicketRow row) {
-        final long minutes = Math.max(0, Duration.between(row.getCreatedAt(), clock.instant()).toMinutes());
-        return minutes + " min";
+        return clockText(elapsedSeconds(row));
+    }
+
+    private long elapsedSeconds(OrderTicketRow row) {
+        return Math.max(0, Duration.between(row.getCreatedAt(), clock.instant()).getSeconds());
+    }
+
+    /** "4:07", or "1:02:03" past an hour. */
+    static String clockText(long seconds) {
+        final long hours = seconds / 3600;
+        final long minutes = seconds / 60 % 60;
+        final long secs = seconds % 60;
+        return hours > 0 ? String.format("%d:%02d:%02d", hours, minutes, secs)
+                : String.format("%d:%02d", minutes, secs);
+    }
+
+    /**
+     * The elapsed-time pill on a ticket. Green while under the order's prep time, yellow
+     * once over, red from two minutes over. Grey for ready orders (they're done) and for
+     * orders whose items have no prep time set.
+     */
+    private final class TicketTimer {
+        private static final long GRACE_SECONDS = 120;
+        private final OrderTicketRow row;
+        private final int lane;
+        private final RoundedPanel pill = new RoundedPanel(new BorderLayout(), Theme.BG_SUBTLE, null,
+                Theme.RADIUS_FULL);
+        private final JLabel text = new JLabel();
+
+        TicketTimer(OrderTicketRow row, int lane) {
+            this.row = row;
+            this.lane = lane;
+            pill.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+            text.setName("cooking.timer." + row.getOrderNumber());
+            text.setFont(Theme.semibold(15));
+            pill.add(text, BorderLayout.CENTER);
+            update();
+        }
+
+        void update() {
+            final long seconds = elapsedSeconds(row);
+            text.setText(clockText(seconds));
+            final long target = lane < 2 ? targetMinutes.applyAsInt(row) * 60L : 0;
+            final String state;
+            if (target <= 0) {
+                state = "neutral";
+                pill.setFill(Theme.BG_SUBTLE);
+                text.setForeground(Theme.TEXT_SECONDARY);
+            }
+            else if (seconds < target) {
+                state = "on-time";
+                pill.setFill(Theme.BG_SUCCESS_SUBTLE);
+                text.setForeground(Theme.TEXT_SUCCESS);
+            }
+            else if (seconds < target + GRACE_SECONDS) {
+                state = "late";
+                pill.setFill(Theme.BG_WARNING_SUBTLE);
+                text.setForeground(Theme.TEXT_WARNING);
+            }
+            else {
+                state = "very-late";
+                pill.setFill(Theme.BG_DANGER_SUBTLE);
+                text.setForeground(Theme.TEXT_DANGER);
+            }
+            text.putClientProperty("timer.state", state);
+        }
     }
 }

@@ -16,18 +16,24 @@ import java.util.Map;
 public final class Theme {
     public static final Color BG_CANVAS = hex(0xF6F6F7);
     public static final Color BG_SURFACE = Color.WHITE;
+    /** A white card under the pointer. */
+    public static final Color BG_SURFACE_HOVER = hex(0xF1F1F3);
     public static final Color BG_SUBTLE = hex(0xF6F6F7);
     public static final Color BG_LANE = hex(0xECECEE);
     public static final Color BG_PLACEHOLDER = hex(0xDBDBDE);
     public static final Color BG_INVERSE = hex(0x1F1F21);
     public static final Color BG_ACCENT = hex(0xE86B1F);
     public static final Color BG_DANGER_SUBTLE = hex(0xFCE8E8);
+    public static final Color BG_SUCCESS_SUBTLE = hex(0xE3F4E8);
+    public static final Color BG_WARNING_SUBTLE = hex(0xFFF2CC);
     public static final Color TEXT_PRIMARY = hex(0x1F1F21);
     public static final Color TEXT_SECONDARY = hex(0x6B6E75);
     public static final Color TEXT_DISABLED = hex(0xB4B6BB);
     public static final Color TEXT_ON_FILL = Color.WHITE;
     public static final Color TEXT_ACCENT = hex(0xE86B1F);
     public static final Color TEXT_DANGER = hex(0xC72E2E);
+    public static final Color TEXT_SUCCESS = hex(0x1D7A3A);
+    public static final Color TEXT_WARNING = hex(0x8A5B00);
     public static final Color BORDER_DEFAULT = hex(0xDBDEE3);
     public static final Color BORDER_ACCENT = hex(0xE86B1F);
 

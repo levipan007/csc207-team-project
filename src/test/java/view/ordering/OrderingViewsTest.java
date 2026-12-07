@@ -26,6 +26,14 @@ class OrderingViewsTest {
     }
 
     @Test
+    void ticketTimersReadAsMinutesAndSecondsThenHours() {
+        assertEquals("0:00", CookingBoardView.clockText(0));
+        assertEquals("4:07", CookingBoardView.clockText(247));
+        assertEquals("59:59", CookingBoardView.clockText(3599));
+        assertEquals("1:02:03", CookingBoardView.clockText(3723));
+    }
+
+    @Test
     void menuPicturesLoadOnceAsSmallCopiesAndBadFilesKeepThePlaceholder(@TempDir Path directory) throws Exception {
         final Path file = directory.resolve("burger.png");
         ImageIO.write(new BufferedImage(1600, 900, BufferedImage.TYPE_INT_RGB), "png", file.toFile());
