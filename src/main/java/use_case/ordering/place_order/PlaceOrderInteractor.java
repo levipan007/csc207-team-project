@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 import use_case.ordering.order.OrderData;
+import use_case.ordering.order.OrderDay;
 import use_case.ordering.order.OrderLineRequest;
 import use_case.shared.DataAccessException;
 
@@ -97,7 +98,8 @@ public final class PlaceOrderInteractor implements PlaceOrderInputBoundary {
         }
         final Order order;
         try {
-            order = new Order(idSupplier.get(), truckId, orders.nextOrderNumber(truckId), items, clock.instant());
+            final int number = orders.nextOrderNumber(truckId, OrderDay.start(clock), OrderDay.end(clock));
+            order = new Order(idSupplier.get(), truckId, number, items, clock.instant());
             orders.save(order);
         }
         catch (DataAccessException exception) {

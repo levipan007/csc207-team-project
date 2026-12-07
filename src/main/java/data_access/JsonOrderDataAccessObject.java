@@ -18,7 +18,7 @@ import java.util.Optional;
 
 /**
  * Stores every truck's orders in orders.json, re-reading on every operation like
- * the menu storage. Order numbers count up per truck and never reset.
+ * the menu storage. Order numbers count up per truck and start again at 1 each day.
  */
 public final class JsonOrderDataAccessObject implements OrderDataAccess {
     private final Path path;
@@ -29,13 +29,17 @@ public final class JsonOrderDataAccessObject implements OrderDataAccess {
         lock = JsonFileStore.lockFor(path);
     }
 
-    /** The number the truck's next order gets: one more than its highest so far, starting at 1. */
+    /**
+     * The number the truck's next order gets: one more than its highest among the orders
+     * placed in [dayStart, dayEnd), so the first order of each day is #1.
+     */
     @Override
-    public int nextOrderNumber(String truckId) {
+    public int nextOrderNumber(String truckId, Instant dayStart, Instant dayEnd) {
         synchronized (lock) {
             int highest = 0;
             for (Order order : readOrders().values()) {
-                if (order.getTruckId().equals(truckId)) {
+                if (order.getTruckId().equals(truckId) && !order.getCreatedAt().isBefore(dayStart)
+                        && order.getCreatedAt().isBefore(dayEnd)) {
                     highest = Math.max(highest, order.getOrderNumber());
                 }
             }

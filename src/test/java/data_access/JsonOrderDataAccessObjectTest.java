@@ -9,6 +9,7 @@ import use_case.shared.DataAccessException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JsonOrderDataAccessObjectTest {
     private static final Instant PLACED_AT = Instant.parse("2026-12-06T17:00:00Z");
+    private static final Instant DAY_START = Instant.parse("2026-12-06T05:00:00Z");
+    private static final Instant DAY_END = DAY_START.plus(Duration.ofDays(1));
 
     @TempDir
     Path directory;
@@ -25,15 +28,15 @@ class JsonOrderDataAccessObjectTest {
     @Test
     void firstOrderNumberIsOneAndNumbersCountUpPerTruck() {
         final JsonOrderDataAccessObject dao = new JsonOrderDataAccessObject(directory);
-        assertEquals(1, dao.nextOrderNumber("truck-a"));
+        assertEquals(1, dao.nextOrderNumber("truck-a", DAY_START, DAY_END));
 
         dao.save(order("a1", "truck-a", 1));
         dao.save(order("a7", "truck-a", 7));
         dao.save(order("b1", "truck-b", 1));
 
-        assertEquals(8, dao.nextOrderNumber("truck-a"));
-        assertEquals(2, dao.nextOrderNumber("truck-b"));
-        assertEquals(1, dao.nextOrderNumber("truck-c"));
+        assertEquals(8, dao.nextOrderNumber("truck-a", DAY_START, DAY_END));
+        assertEquals(2, dao.nextOrderNumber("truck-b", DAY_START, DAY_END));
+        assertEquals(1, dao.nextOrderNumber("truck-c", DAY_START, DAY_END));
     }
 
     @Test
@@ -48,7 +51,20 @@ class JsonOrderDataAccessObjectTest {
         cancelled.cancel();
         dao.save(cancelled);
 
-        assertEquals(3, dao.nextOrderNumber("truck-a"));
+        assertEquals(3, dao.nextOrderNumber("truck-a", DAY_START, DAY_END));
+    }
+
+    @Test
+    void numbersOnlyCountOrdersPlacedThatDay() {
+        final JsonOrderDataAccessObject dao = new JsonOrderDataAccessObject(directory);
+        dao.save(new Order("y1", "truck-a", 41, List.of(new OrderItem("burger", "Burger", 1250, 1, "")),
+                DAY_START.minusSeconds(1)));
+        assertEquals(1, dao.nextOrderNumber("truck-a", DAY_START, DAY_END));
+
+        dao.save(new Order("t1", "truck-a", 1, List.of(new OrderItem("burger", "Burger", 1250, 1, "")),
+                DAY_START));
+        assertEquals(2, dao.nextOrderNumber("truck-a", DAY_START, DAY_END));
+        assertEquals(42, dao.nextOrderNumber("truck-a", DAY_START.minus(Duration.ofDays(1)), DAY_START));
     }
 
     @Test

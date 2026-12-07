@@ -5,6 +5,7 @@ import entity.OrderItem;
 import entity.OrderStatus;
 import use_case.ordering.place_order.PlaceOrderDataAccessInterface;
 import use_case.shared.DataAccessException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -23,10 +24,11 @@ public final class InMemoryOrderDataAccessObject implements PlaceOrderDataAccess
     private int saveCount;
 
     @Override
-    public int nextOrderNumber(String truckId) {
+    public int nextOrderNumber(String truckId, Instant dayStart, Instant dayEnd) {
         int highest = 0;
         for (Order order : orders.values()) {
-            if (order.getTruckId().equals(truckId)) {
+            if (order.getTruckId().equals(truckId) && !order.getCreatedAt().isBefore(dayStart)
+                    && order.getCreatedAt().isBefore(dayEnd)) {
                 highest = Math.max(highest, order.getOrderNumber());
             }
         }

@@ -10,7 +10,9 @@ import use_case.ordering.InMemoryOrderDataAccessObject;
 import use_case.ordering.order.OrderData;
 import use_case.ordering.order.OrderLineRequest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collections;
@@ -61,6 +63,31 @@ class PlaceOrderInteractorTest {
         place(line("burger", 1, ""));
         place(line("pop", 1, ""));
         assertEquals(2, presenter.success.getOrderNumber());
+    }
+
+    @Test
+    void orderNumbersStartAgainAtOneTheNextDay() {
+        place(line("burger", 1, ""));
+        place(line("pop", 1, ""));
+        // 18:30 UTC the next day, so a new day in UTC.
+        interactor = new PlaceOrderInteractor(orders, menu, presenter,
+                Clock.fixed(NOW.plus(Duration.ofDays(1)), ZoneOffset.UTC), () -> "order-" + ++nextId);
+        place(line("burger", 1, ""));
+        assertEquals(1, presenter.success.getOrderNumber());
+    }
+
+    @Test
+    void theDayFollowsTheTrucksTimeZone() {
+        // 23:30 and 00:30 in Toronto are the same UTC day but different local days.
+        final ZoneId toronto = ZoneId.of("America/Toronto");
+        final Instant lateNight = Instant.parse("2026-12-07T04:30:00Z");
+        interactor = new PlaceOrderInteractor(orders, menu, presenter, Clock.fixed(lateNight, toronto),
+                () -> "order-" + ++nextId);
+        place(line("burger", 1, ""));
+        interactor = new PlaceOrderInteractor(orders, menu, presenter,
+                Clock.fixed(lateNight.plus(Duration.ofHours(1)), toronto), () -> "order-" + ++nextId);
+        place(line("burger", 1, ""));
+        assertEquals(1, presenter.success.getOrderNumber());
     }
 
     @Test
