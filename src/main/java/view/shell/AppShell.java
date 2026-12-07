@@ -53,6 +53,8 @@ public final class AppShell extends JPanel {
         hideTabStrip(screens);
         add(buildAppBar(truckName), BorderLayout.NORTH);
         add(screens, BorderLayout.CENTER);
+        // Screens can switch tabs themselves (e.g. Edit on a ticket); keep the bar in step.
+        screens.addChangeListener(event -> highlight(selectedTitle()));
         show(startTab);
     }
 
@@ -67,9 +69,18 @@ public final class AppShell extends JPanel {
         if (index >= 0) {
             screens.setSelectedIndex(index);
         }
+        highlight(title);
+    }
+
+    private void highlight(String title) {
         for (TabLabel label : tabLabels) {
             label.setActive(label.title.equals(title));
         }
+    }
+
+    private String selectedTitle() {
+        final int index = screens.getSelectedIndex();
+        return index < 0 ? "" : screens.getTitleAt(index);
     }
 
     private JPanel buildAppBar(String truckName) {

@@ -287,4 +287,34 @@ class OrderTest {
         assertThrows(IllegalArgumentException.class,
                 () -> Order.restore("o", "t", 1, items, OrderStatus.COMPLETED, CREATED, DONE, READY));
     }
+
+    @Test
+    void replaceItemsSwapsEveryLineAndMergesDuplicates() {
+        final Order order = newOrder();
+        order.replaceItems(Arrays.asList(burger(1, "No onions"), burger(2, "No onions"), fries()));
+        assertEquals(2, order.getItems().size());
+        assertEquals(3, order.getItems().get(0).getQuantity());
+        assertEquals("No onions", order.getItems().get(0).getNote());
+        assertEquals(3 * 1250 + 400, order.totalCents());
+    }
+
+    @Test
+    void replaceItemsWorksWhileCookingButNotOnceReady() {
+        final Order cooking = orderIn(OrderStatus.IN_PROGRESS);
+        cooking.replaceItems(Collections.singletonList(fries()));
+        assertEquals(1, cooking.getItems().size());
+
+        final Order ready = orderIn(OrderStatus.READY);
+        assertThrows(IllegalStateException.class, () -> ready.replaceItems(Collections.singletonList(fries())));
+        assertEquals(2, ready.getItems().size());
+    }
+
+    @Test
+    void replaceItemsRefusesAnEmptyOrderAndKeepsTheOldLines() {
+        final Order order = newOrder();
+        assertThrows(IllegalArgumentException.class, () -> order.replaceItems(Collections.emptyList()));
+        assertThrows(IllegalArgumentException.class,
+                () -> order.replaceItems(Arrays.asList(fries(), null)));
+        assertEquals(2, order.getItems().size());
+    }
 }

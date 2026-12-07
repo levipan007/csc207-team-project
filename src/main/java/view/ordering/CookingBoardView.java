@@ -1,9 +1,13 @@
 package view.ordering;
 
+import interface_adapter.ordering.cancel_order.CancelOrderController;
+import interface_adapter.ordering.finish_order.FinishOrderController;
+import interface_adapter.ordering.mark_ready.MarkReadyController;
+import interface_adapter.ordering.order_board.OrderBoardState;
 import interface_adapter.ordering.order_board.OrderBoardViewModel;
 import interface_adapter.ordering.order_board.OrderBoardViewModelListener;
 import interface_adapter.ordering.order_board.OrderTicketRow;
-import interface_adapter.ordering.preview.PreviewOrderingController;
+import interface_adapter.ordering.start_cooking.StartCookingController;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -12,11 +16,14 @@ import java.awt.GridLayout;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import view.theme.PillButton;
@@ -27,33 +34,58 @@ import view.theme.Theme;
 /**
  * The Figma "v2 / Cooking" board: New, In progress and Ready lanes of ticket
  * cards. It redraws whenever the shared order board changes, and once a minute
- * so the elapsed times stay current.
+ * so the elapsed times stay current. New and in-progress tickets can also be
+ * edited (on the New order tab) or cancelled.
  */
 public final class CookingBoardView extends JPanel implements OrderBoardViewModelListener {
     private static final String[][] LANES = {
         {"PLACED", "New", "Start cooking"},
         {"IN_PROGRESS", "In progress", "Mark ready"},
-        {"READY", "Ready", "Complete"},
+        {"READY", "Ready", "Hand over"},
     };
 
     private final OrderBoardViewModel viewModel;
-    private final PreviewOrderingController controller;
+    private final StartCookingController startCooking;
+    private final MarkReadyController markReady;
+    private final FinishOrderController finishOrder;
+    private final CancelOrderController cancelOrder;
+    private final Consumer<OrderTicketRow> editOrder;
+    private final Predicate<String> cancelConfirmation;
     private final Clock clock;
+    private final JLabel message = new JLabel(" ");
     private final JPanel[] laneBodies = new JPanel[LANES.length];
     private final JLabel[] laneCounts = new JLabel[LANES.length];
     private final Timer ticker = new Timer(30_000, event -> stateChanged());
 
-    public CookingBoardView(OrderBoardViewModel viewModel, PreviewOrderingController controller, Clock clock) {
+    /**
+     * @param editOrder          opens a ticket's order for editing
+     * @param cancelConfirmation asks before cancelling, given the order's label; {@code null} shows a dialog
+     */
+    public CookingBoardView(OrderBoardViewModel viewModel, StartCookingController startCooking,
+                            MarkReadyController markReady, FinishOrderController finishOrder,
+                            CancelOrderController cancelOrder, Consumer<OrderTicketRow> editOrder,
+                            Predicate<String> cancelConfirmation, Clock clock) {
         super(new BorderLayout(0, 20));
         this.viewModel = Objects.requireNonNull(viewModel);
-        this.controller = Objects.requireNonNull(controller);
+        this.startCooking = Objects.requireNonNull(startCooking);
+        this.markReady = Objects.requireNonNull(markReady);
+        this.finishOrder = Objects.requireNonNull(finishOrder);
+        this.cancelOrder = Objects.requireNonNull(cancelOrder);
+        this.editOrder = Objects.requireNonNull(editOrder);
+        this.cancelConfirmation = cancelConfirmation;
         this.clock = Objects.requireNonNull(clock);
         setBackground(Theme.BG_CANVAS);
         setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
         final JLabel title = new JLabel("Cooking board");
         title.setFont(Theme.bold(22));
         title.setForeground(Theme.TEXT_PRIMARY);
-        add(title, BorderLayout.NORTH);
+        message.setName("cooking.message");
+        message.setFont(Theme.medium(14));
+        final JPanel header = new JPanel(new BorderLayout(16, 0));
+        header.setOpaque(false);
+        header.add(title, BorderLayout.WEST);
+        header.add(message, BorderLayout.CENTER);
+        add(header, BorderLayout.NORTH);
         final JPanel board = new JPanel(new GridLayout(1, LANES.length, 16, 0));
         board.setOpaque(false);
         for (int index = 0; index < LANES.length; index++) {
@@ -78,6 +110,9 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
 
     @Override
     public void stateChanged() {
+        final OrderBoardState state = viewModel.getState();
+        message.setText(state.getMessage().isEmpty() ? " " : state.getMessage());
+        message.setForeground(state.isError() ? Theme.TEXT_DANGER : Theme.TEXT_SECONDARY);
         for (int index = 0; index < LANES.length; index++) {
             final JPanel body = laneBodies[index];
             body.removeAll();
@@ -174,9 +209,56 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         button.setName("cooking.action." + row.getOrderNumber());
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 39));
-        button.addActionListener(event -> controller.advance(row.getOrderId()));
+        button.addActionListener(event -> advance(row));
         card.add(button);
+        if (lane < 2) {
+            card.add(Box.createVerticalStrut(8));
+            card.add(secondaryActions(row));
+        }
         return card;
+    }
+
+    private void advance(OrderTicketRow row) {
+        switch (row.getStatus()) {
+            case "PLACED":
+                startCooking.execute(row.getOrderId());
+                break;
+            case "IN_PROGRESS":
+                markReady.execute(row.getOrderId());
+                break;
+            default:
+                finishOrder.execute(row.getOrderId());
+                break;
+        }
+    }
+
+    /** Edit and Cancel, for orders that haven't been marked ready yet. */
+    private JComponent secondaryActions(OrderTicketRow row) {
+        final JPanel actions = new JPanel(new GridLayout(1, 2, 8, 0));
+        actions.setOpaque(false);
+        actions.setAlignmentX(Component.LEFT_ALIGNMENT);
+        actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        final PillButton edit = new PillButton("Edit", PillButton.Style.SECONDARY, 36);
+        edit.setName("cooking.edit." + row.getOrderNumber());
+        edit.addActionListener(event -> editOrder.accept(row));
+        final PillButton cancel = new PillButton("Cancel", PillButton.Style.DANGER, 36);
+        cancel.setName("cooking.cancel." + row.getOrderNumber());
+        cancel.addActionListener(event -> {
+            if (confirmCancel("order #" + row.getOrderNumber())) {
+                cancelOrder.execute(row.getOrderId());
+            }
+        });
+        actions.add(edit);
+        actions.add(cancel);
+        return actions;
+    }
+
+    private boolean confirmCancel(String label) {
+        if (cancelConfirmation != null) {
+            return cancelConfirmation.test(label);
+        }
+        return JOptionPane.showConfirmDialog(this, "Cancel " + label + "? It won't count as a sale.",
+                "Cancel order", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
     private String elapsed(OrderTicketRow row) {

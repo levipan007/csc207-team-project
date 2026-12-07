@@ -3,7 +3,15 @@ package use_case.ordering;
 import entity.Order;
 import entity.OrderItem;
 import entity.OrderStatus;
+import use_case.ordering.cancel_order.CancelOrderDataAccessInterface;
+import use_case.ordering.edit_order.EditOrderDataAccessInterface;
+import use_case.ordering.finish_order.FinishOrderDataAccessInterface;
+import use_case.ordering.mark_ready.MarkReadyDataAccessInterface;
+import use_case.ordering.place_order.PlaceOrderDataAccessInterface;
+import use_case.ordering.start_cooking.StartCookingDataAccessInterface;
+import use_case.ordering.view_open_orders.ViewOpenOrdersDataAccessInterface;
 import use_case.shared.DataAccessException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -16,21 +24,26 @@ import java.util.Optional;
  * storage does, so a test only sees changes that were saved. Set
  * {@link #failNextSave} to simulate a storage failure.
  */
-public final class InMemoryOrderDataAccessObject {
+public final class InMemoryOrderDataAccessObject implements PlaceOrderDataAccessInterface,
+        EditOrderDataAccessInterface, CancelOrderDataAccessInterface, StartCookingDataAccessInterface,
+        MarkReadyDataAccessInterface, FinishOrderDataAccessInterface, ViewOpenOrdersDataAccessInterface {
     private final Map<String, Order> orders = new LinkedHashMap<>();
     private boolean failNextSave;
     private int saveCount;
 
-    public int nextOrderNumber(String truckId) {
+    @Override
+    public int nextOrderNumber(String truckId, Instant dayStart, Instant dayEnd) {
         int highest = 0;
         for (Order order : orders.values()) {
-            if (order.getTruckId().equals(truckId)) {
+            if (order.getTruckId().equals(truckId) && !order.getCreatedAt().isBefore(dayStart)
+                    && order.getCreatedAt().isBefore(dayEnd)) {
                 highest = Math.max(highest, order.getOrderNumber());
             }
         }
         return highest + 1;
     }
 
+    @Override
     public void save(Order order) {
         if (failNextSave) {
             failNextSave = false;
@@ -40,6 +53,7 @@ public final class InMemoryOrderDataAccessObject {
         saveCount++;
     }
 
+    @Override
     public Optional<Order> findOrder(String truckId, String orderId) {
         final Order order = orders.get(orderId);
         if (order == null || !order.getTruckId().equals(truckId)) {
@@ -48,6 +62,7 @@ public final class InMemoryOrderDataAccessObject {
         return Optional.of(copy(order));
     }
 
+    @Override
     public List<Order> findOpenOrders(String truckId) {
         final List<Order> result = new ArrayList<>();
         for (Order order : orders.values()) {
