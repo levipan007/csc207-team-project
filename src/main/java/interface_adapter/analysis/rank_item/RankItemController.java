@@ -16,7 +16,7 @@ public final class RankItemController {
     private final CurrentSession session;
 
     public RankItemController(RankItemInputBoundary interactor, CurrentSession session) {
-        this.interactor= interactor;
+        this.interactor = interactor;
         this.session = session;
     }
 

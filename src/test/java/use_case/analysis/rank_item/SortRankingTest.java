@@ -141,4 +141,19 @@ class SortRankingTest {
         assertFalse(new SortByRevenue().usesPreviousPeriod());
         assertFalse(new SortByLeastSold().usesPreviousPeriod());
     }
+
+    // ---- Template Method: every sort follows TieBreakingSort's steps ----
+
+    @Test
+    void everySortFollowsTheTieBreakingStepsSoDifferentItemsNeverCountAsEqual() {
+        // Same numbers everywhere, different IDs: only the template's final step can separate them.
+        ItemSalesTotal first = item("a", 5, 100, 3);
+        ItemSalesTotal second = item("b", 5, 100, 3);
+        SortRanking[] sorts = {new SortByUnits(), new SortByRevenue(), new SortByLeastSold(), new SortByTrending()};
+        for (SortRanking sort : sorts) {
+            assertTrue(sort instanceof TieBreakingSort, sort.getClass().getSimpleName());
+            assertTrue(sort.compare(first, second) < 0, sort.getClass().getSimpleName());
+            assertTrue(sort.compare(second, first) > 0, sort.getClass().getSimpleName());
+        }
+    }
 }

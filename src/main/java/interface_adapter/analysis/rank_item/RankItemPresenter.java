@@ -26,7 +26,7 @@ public final class RankItemPresenter implements RankItemOutputBoundary {
                     formatDollars(item.getRevenueCents())));
             rank++;
         }
-        
+
         final RankItemState state = viewModel.getState();
         state.setRows(rows);
         if (outputData.isMissingPreviousPeriod()) {
@@ -48,7 +48,7 @@ public final class RankItemPresenter implements RankItemOutputBoundary {
 
     @Override
     public void prepareFailView(String errorMessage) {
-        // Store the error (the old rows stay), then tell the view to redraw, not applicable for the implementation rn. 
+        // Store the error and keep the old rows: a failure says nothing about this period's sales.
         final RankItemState state = viewModel.getState();
         state.fail(errorMessage);
         viewModel.notifyStateChanged();

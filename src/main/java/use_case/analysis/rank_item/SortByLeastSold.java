@@ -1,21 +1,17 @@
 package use_case.analysis.rank_item;
 
 /** Sort key "least": fewest units sold first. */
-public final class SortByLeastSold implements SortRanking {
+public final class SortByLeastSold extends TieBreakingSort {
 
     @Override
-    public int compare(ItemSalesTotal a, ItemSalesTotal b) {
+    protected int primary(ItemSalesTotal a, ItemSalesTotal b) {
         // Fewer units first: a before b in the comparison puts the smaller number first.
-        int byUnits = Integer.compare(a.getUnitsSold(), b.getUnitsSold());
-        if (byUnits != 0) {
-            return byUnits;
-        }
+        return Integer.compare(a.getUnitsSold(), b.getUnitsSold());
+    }
+
+    @Override
+    protected int secondary(ItemSalesTotal a, ItemSalesTotal b) {
         // Same units: less revenue first.
-        int byRevenue = Long.compare(a.getRevenueCents(), b.getRevenueCents());
-        if (byRevenue != 0) {
-            return byRevenue;
-        }
-        // Still tied: item ID, so two different items never count as equal.
-        return a.getItemId().compareTo(b.getItemId());
+        return Long.compare(a.getRevenueCents(), b.getRevenueCents());
     }
 }
