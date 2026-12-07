@@ -43,6 +43,7 @@ public final class AccountsModule implements AppModule {
     private final SignUpViewModel signUpViewModel = new SignUpViewModel();
     private final LoggedInViewModel loggedInViewModel = new LoggedInViewModel();
     private ViewManagerModel viewManagerModel;
+    private LogoutController logoutController;
 
     public AccountsModule(AppContext context) {
         this.context = Objects.requireNonNull(context);
@@ -63,9 +64,21 @@ public final class AccountsModule implements AppModule {
         views.add(new SignUpView(signUpViewModel, signUpController), SignUpViewModel.VIEW_NAME);
     }
 
+    /** The logged-in truck's name, shown in the app bar. */
+    public String getTruckName() {
+        return loggedInViewModel.getState().getTruckName();
+    }
+
+    /** Logs the current owner out, as the Settings "Log out" button does. Does nothing in development mode. */
+    public void logOut() {
+        if (logoutController != null) {
+            logoutController.execute(loggedInViewModel.getState().getUsername());
+        }
+    }
+
     @Override
     public void addTabs(JTabbedPane tabs) {
-        LogoutController logoutController = null;
+        logoutController = null;
         if (viewManagerModel != null) {
             logoutController = new LogoutController(new LogoutInteractor(new LogoutPresenter(
                     viewManagerModel, loggedInViewModel, loginViewModel, context.getSession())));

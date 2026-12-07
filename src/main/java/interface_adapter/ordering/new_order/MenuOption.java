@@ -1,0 +1,26 @@
+package interface_adapter.ordering.new_order;
+
+import java.util.Objects;
+
+/** One item the new-order grid can show, ready to display. */
+public final class MenuOption {
+    private final String id;
+    private final String name;
+    private final long priceCents;
+    private final String category;
+    private final boolean available;
+
+    public MenuOption(String id, String name, long priceCents, String category, boolean available) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+        this.priceCents = priceCents;
+        this.category = Objects.requireNonNull(category);
+        this.available = available;
+    }
+
+    public String getId() { return id; }
+    public String getName() { return name; }
+    public long getPriceCents() { return priceCents; }
+    public String getCategory() { return category; }
+    public boolean isAvailable() { return available; }
+}
