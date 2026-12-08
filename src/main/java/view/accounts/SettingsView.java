@@ -59,23 +59,29 @@ public class SettingsView extends JPanel implements LoggedInViewModelListener {
         saveTruckButton.addActionListener(event -> editTruckController.execute(truckNameField.getText(),
                 cuisineField.getText()));
 
-        // A fixed, readable width; the height follows the content (the owner line and
+        // A readable width, and a height that follows the content (the owner line and
         // the message fill in after this runs).
         JPanel content = new JPanel() {
             @Override
             public Dimension getPreferredSize() {
-                return new Dimension(560, super.getPreferredSize().height);
+                // Up to 1000px wide, narrower when the window is, so neither card is cut off.
+                final int available = getParent() == null ? 0 : getParent().getWidth();
+                return new Dimension(available > 0 ? Math.min(1000, available) : 1000,
+                        super.getPreferredSize().height);
             }
         };
         content.setOpaque(false);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.add(column(Page.header("Settings", ownerLabel)));
         content.add(Box.createVerticalStrut(20));
-        content.add(column(section("Your profile", labelled("Your name", displayNameField),
-                labelled("Email (optional)", emailField), saveProfileButton)));
-        content.add(Box.createVerticalStrut(16));
-        content.add(column(section("Your truck", labelled("Truck name", truckNameField),
-                labelled("Cuisine (optional)", cuisineField), saveTruckButton)));
+        // The two cards side by side, each half the width.
+        JPanel cards = new JPanel(new GridLayout(1, 2, 16, 0));
+        cards.setOpaque(false);
+        cards.add(section("Your profile", labelled("Your name", displayNameField),
+                labelled("Email (optional)", emailField), saveProfileButton));
+        cards.add(section("Your truck", labelled("Truck name", truckNameField),
+                labelled("Cuisine (optional)", cuisineField), saveTruckButton));
+        content.add(column(cards));
         content.add(Box.createVerticalStrut(12));
         messageLabel.setFont(Theme.medium(14));
         content.add(column(messageLabel));
