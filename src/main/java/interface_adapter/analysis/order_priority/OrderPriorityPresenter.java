@@ -56,9 +56,14 @@ public final class OrderPriorityPresenter implements OrderPriorityOutputBoundary
 
     @Override
     public void prepareFailView(String errorMessage) {
-        // Keep the tickets as they are and show why they could not be ranked.
+        // Keep the tickets but drop their labels: an old label may no longer be true,
+        // e.g. a ticket just marked ready would still say "Already cooking".
+        List<OrderTicketRow> tickets = new ArrayList<>();
+        for (OrderTicketRow ticket : board.getState().getTickets()) {
+            tickets.add(ticket.withPriority(0, ""));
+        }
         OrderBoardState state = new OrderBoardState();
-        state.setTickets(board.getState().getTickets());
+        state.setTickets(tickets);
         state.fail(errorMessage);
         publish(state);
     }

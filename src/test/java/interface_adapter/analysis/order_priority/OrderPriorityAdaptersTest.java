@@ -71,8 +71,11 @@ class OrderPriorityAdaptersTest {
     }
 
     @Test
-    void failKeepsTheTicketsAndShowsTheError() {
-        OrderBoardViewModel board = boardWith(ticket("placed", 1).withPriority(1, "Cook 1st · Waiting to start"));
+    void failKeepsTheTicketsButClearsTheirOldLabels() {
+        // The order was just marked ready, then ranking failed: its old label is no longer true.
+        OrderBoardViewModel board = boardWith(
+                new OrderTicketRow("ready", 1, List.of("1 × Taco"), "Ready", "READY", NOON)
+                        .withPriority(1, "Cook 1st · Already cooking"));
         int[] notified = {0};
         board.addListener(() -> notified[0]++);
 
@@ -80,7 +83,11 @@ class OrderPriorityAdaptersTest {
 
         assertTrue(board.getState().isError());
         assertEquals("Could not read the orders.", board.getState().getMessage());
-        assertEquals("Cook 1st · Waiting to start", board.getState().getTickets().get(0).getPriorityReason());
+        List<OrderTicketRow> tickets = board.getState().getTickets();
+        assertEquals(1, tickets.size());
+        assertEquals("ready", tickets.get(0).getOrderId());
+        assertEquals(0, tickets.get(0).getPriorityRank());
+        assertEquals("", tickets.get(0).getPriorityReason());
         assertEquals(1, notified[0]);
     }
 
