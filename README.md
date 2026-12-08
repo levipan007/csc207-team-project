@@ -154,13 +154,13 @@ whether business is growing and keep waits short during a rush.
 
 Use cases (lead: Heng):
 
-| Use case | Status | What happens | When it fails |
+| Use case | Status | What happens | **Alternatives** |
 | --- | --- | --- | --- |
-| Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | No sales in the period empties the table and shows "No sales in this period."; trending with no sales in the period before empties the table and shows "There is no previous data to compare to."; sales that can't be loaded show an error and keep the last ranking on screen. |
-| Weekly earnings | **Done** | Owner opens Analysis → Weekly earnings and picks this week, last week, 2 or 3 weeks ago. Revenue for each day (Monday to Sunday), the week's total and the change from the week before (in dollars and percent) are shown. | Days without sales show $0.00; no sales in the week before shows "No prior data"; sales that can't be loaded show an error. |
-| Order priority | **Done** | Owner opens the Cooking tab. Every order that still needs cooking shows its place in the queue on its ticket, e.g. "Cook 1st · Already cooking" or "Cook 2nd · Waiting to start", and the labels update whenever an order is placed, started, marked ready, finished or cancelled. | Ready orders get no label; no open orders means no labels; orders that can't be loaded show an error on the board and keep the tickets as they are. |
+| Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | 1. No sales in the period empties the table and shows "No sales in this period."<br>2. Trending with no sales in the period before empties the table and shows "There is no previous data to compare to."<br>3. Sales that can't be loaded show an error and keep the last ranking on screen. |
+| Weekly earnings | **Done** | Owner opens Analysis → Weekly earnings and picks this week, last week, 2 or 3 weeks ago. Revenue for each day (Monday to Sunday), the week's total and the change from the week before (in dollars and percent) are shown. | 1. Days without sales show $0.00.<br>2. No sales in the week before shows "No prior data".<br>3. 3. Sales that can't be loaded show an error and keep the last report on screen.|
+| Order priority | **Done** | Owner opens the Cooking tab. Every order that still needs cooking shows its place in the queue on its ticket, e.g. "Cook 1st · Already cooking" or "Cook 2nd · Waiting to start", and the labels update whenever an order is placed, started, marked ready, finished or cancelled. | 1. Ready orders get no label.<br>2. No open orders means no labels.<br>3. Orders that can't be loaded show an error on the board and keep the tickets as they are. |
 
-Future work, not built: hourly sales insights such as the busiest hours.
+Hourly salse insight partly overlap with Levi's View sales summary (both total completed sales over time), so we put the time into Order priority instead.
 
 Rank items can sort four ways:
 
@@ -170,29 +170,42 @@ Rank items can sort four ways:
 - **Trending:** biggest rise in units compared with the period of the same length
   just before, so new favourites rise to the top and fading items sink.
 
-Ties are broken by the other number (revenue or units), then by item, so the order
-never changes between refreshes. Units sold, Revenue and Least sold list only the
-items sold in the chosen period. Only Trending looks at the period before: an item
-that sold then but not now appears with 0 units, so it can be seen dropping.
+**Rank items rules**
+
+If two items tie, a second number decides (for example, more revenue wins when
+units are equal). If they still tie, the item ID decides, so the list is always
+in the same order.
+
+Units sold, Revenue and Least sold list only the items sold in the chosen period.
+Only Trending looks at the period before: an item that sold then but not now
+appears with 0 units, so it can be seen dropping.
+
+Each sort is its own class behind one interface (the Strategy pattern), so a new
+ranking can be added without changing the use case. Every sort extends
+`TieBreakingSort` (the Template Method pattern): its final `compare` always checks
+the main number, then the second number, then the item ID, and each sort only
+supplies its two numbers, so no sort can skip the tie-break.
+
+**Weekly earnings rules**
 
 Weeks run Monday to Sunday. Like Rank items, Weekly earnings uses the computer's
 time zone, so a sale late on Sunday evening counts for Sunday, not Monday.
 
-Order priority keeps the rule simple: orders already cooking come first, so the
-cook finishes what was started; then orders waiting to start, longest-waiting
-first; if two were placed at the same moment, the lower order number goes first.
-Ready orders are done cooking, so they get no place. It only suggests: tickets
-are not moved and no order is changed or saved. The order storage already
-shared by the ordering use cases (`OrderDataAccess`) also implements its data
-access interface, so it needs no extra data access class.
+**Order priority rules**
 
-Analytics read the logged-in truck's completed sales only, so cancelled or
-unfinished orders never count. Order priority is the exception: it reads the
-truck's open orders instead. Each sort is its own class behind one interface
-(the Strategy pattern), so a new ranking can be added without changing the use
-case. Every sort extends `TieBreakingSort` (the Template Method pattern): its final
-`compare` always checks the main number, then the second number, then the item ID,
-and each sort only supplies its two numbers, so no sort can skip the tie-break.
+Orders already cooking come first, so the cook finishes what was started; then
+orders waiting to start, longest-waiting first; if two were placed at the same
+moment, the lower order number goes first. Ready orders are done cooking, so they
+get no place. It only suggests: tickets are not moved and no order is changed or
+saved. The order storage already shared by the ordering use cases
+(`OrderDataAccess`) also implements its data access interface, so it needs no
+extra data access class.
+
+**Data each use case reads**
+
+Rank items and Weekly earnings read the logged-in truck's completed sales only,
+so cancelled or unfinished orders never count. Order priority reads the truck's
+open orders instead.
 
 ## Clean Architecture
 
