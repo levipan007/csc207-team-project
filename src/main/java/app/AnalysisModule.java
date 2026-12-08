@@ -1,16 +1,21 @@
 package app;
 
 import data_access.analysis.rank_item.RankItemDataAccessObject;
+import interface_adapter.analysis.order_priority.OrderPriorityController;
+import interface_adapter.analysis.order_priority.OrderPriorityPresenter;
+import interface_adapter.analysis.order_priority.OrderPriorityRefresher;
 import interface_adapter.analysis.rank_item.RankItemController;
 import interface_adapter.analysis.rank_item.RankItemPresenter;
 import interface_adapter.analysis.rank_item.RankItemViewModel;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsController;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsPresenter;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsViewModel;
+import interface_adapter.ordering.order_board.OrderBoardViewModel;
 import java.time.Clock;
 import java.util.Objects;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import use_case.analysis.order_priority.OrderPriorityInteractor;
 import use_case.analysis.rank_item.RankItemInteractor;
 import use_case.analysis.weekly_earnings.WeeklyEarningsInteractor;
 import view.analysis.rank_item.AnalyticsView;
@@ -59,6 +64,23 @@ public final class AnalysisModule implements AppModule {
             }
         });
         analysisTabs.addChangeListener(event -> refreshShown.run());
+
+        addOrderPriority();
+    }
+
+    /**
+     * Order priority labels each open order on the Cooking tab's board, e.g. "Cook 1st ·
+     * Already cooking". It reads the orders through the ordering area's storage and ranks
+     * them again every time the board changes.
+     */
+    private void addOrderPriority() {
+        final OrderBoardViewModel board = ordering.getOrderBoardViewModel();
+        final OrderPriorityInteractor interactor = new OrderPriorityInteractor(
+                ordering.getOrderDataAccess(), new OrderPriorityPresenter(board));
+        final OrderPriorityController controller = new OrderPriorityController(interactor, context.getSession());
+        board.addListener(new OrderPriorityRefresher(controller::execute));
+        // The board may already hold orders loaded before this listener was added.
+        controller.execute();
     }
 
     private AnalyticsView buildRankItems() {

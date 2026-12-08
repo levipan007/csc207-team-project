@@ -11,13 +11,14 @@ Team: Talha Efe Ustun, Yiwei (Levi) Pan, Sophie Shu, and Heng Zhu.
 | --- | --- | --- |
 | Talha | Accounts and audio | Login, sign-up, log out, and editing the owner's profile and truck details; spoken ready-order announcements. |
 | Levi | Menu management and sales summary | Adding, editing, and archiving menu items, changing availability, categories and prep times, and viewing a sales summary. |
-| Heng | Recommendations and analytics | Ranking menu items by sales, and weekly earnings reports. |
+| Heng | Recommendations and analytics | Ranking menu items by sales, weekly earnings reports, and suggesting which open order to cook next. |
 | Sophie | Ordering and order lifecycle | Taking, editing, cancelling, and completing orders; moving orders through cooking to ready; the app's visual design. |
 
 These features connect through shared menu and order data. Menu management and
 the sales-summary screen are runnable. The shared entities, including `Order`
 with its lifecycle, are in place. Sign up, login and log out work. Orders can be
-taken, cooked, edited, cancelled and handed over. Recommendations are still in progress.
+taken, cooked, edited, cancelled and handed over, and the Cooking screen suggests
+which order to cook next.
 
 ## Current implementation
 
@@ -32,6 +33,7 @@ taken, cooked, edited, cancelled and handed over. Recommendations are still in p
 - Define `Order`, whose lifecycle uses the State pattern, with tests for every valid and invalid transition.
 - Rank menu items by units sold, revenue, least sold or trending over a chosen period, in the Analysis tab.
 - Show weekly earnings: revenue per day, the week's total and the change from the week before.
+- Label each open order on the Cooking screen with its place in the cooking queue, e.g. "Cook 1st · Already cooking".
 
 ## Run
 
@@ -146,8 +148,9 @@ restart. Order numbers count up per truck and start again at 1 each day.
 
 ## Heng's part: recommendations and analytics
 
-User story: As a truck owner, I want to see which menu items sell best and how much
-I earn each week, so that I can plan my stock and tell whether business is growing.
+User story: As a truck owner, I want to see which menu items sell best, how much I
+earn each week and which open order to cook next, so that I can plan my stock, tell
+whether business is growing and keep waits short during a rush.
 
 Use cases (lead: Heng):
 
@@ -155,9 +158,9 @@ Use cases (lead: Heng):
 | --- | --- | --- | --- |
 | Rank items | **MVP, done** | Owner opens the Analysis tab and picks a period (last day, 7 days, 30 days or year) and a sort. Menu items are listed with their rank, units sold and revenue. | No sales in the period empties the table and shows "No sales in this period."; trending with no sales in the period before empties the table and shows "There is no previous data to compare to."; sales that can't be loaded show an error and keep the last ranking on screen. |
 | Weekly earnings | **Done** | Owner opens Analysis → Weekly earnings and picks this week, last week, 2 or 3 weeks ago. Revenue for each day (Monday to Sunday), the week's total and the change from the week before (in dollars and percent) are shown. | Days without sales show $0.00; no sales in the week before shows "No prior data"; sales that can't be loaded show an error. |
+| Order priority | **Done** | Owner opens the Cooking tab. Every order that still needs cooking shows its place in the queue on its ticket, e.g. "Cook 1st · Already cooking" or "Cook 2nd · Waiting to start", and the labels update whenever an order is placed, started, marked ready, finished or cancelled. | Ready orders get no label; no open orders means no labels; orders that can't be loaded show an error on the board and keep the tickets as they are. |
 
-Future work, not built: suggesting which open order to cook next, and hourly
-sales insights such as the busiest hours.
+Future work, not built: hourly sales insights such as the busiest hours.
 
 Rank items can sort four ways:
 
@@ -175,8 +178,17 @@ that sold then but not now appears with 0 units, so it can be seen dropping.
 Weeks run Monday to Sunday. Like Rank items, Weekly earnings uses the computer's
 time zone, so a sale late on Sunday evening counts for Sunday, not Monday.
 
+Order priority keeps the rule simple: orders already cooking come first, so the
+cook finishes what was started; then orders waiting to start, longest-waiting
+first; if two were placed at the same moment, the lower order number goes first.
+Ready orders are done cooking, so they get no place. It only suggests: tickets
+are not moved and no order is changed or saved. The order storage already
+shared by the ordering use cases (`OrderDataAccess`) also implements its data
+access interface, so it needs no extra data access class.
+
 Analytics read the logged-in truck's completed sales only, so cancelled or
-unfinished orders never count. Each sort is its own class behind one interface
+unfinished orders never count. Order priority is the exception: it reads the
+truck's open orders instead. Each sort is its own class behind one interface
 (the Strategy pattern), so a new ranking can be added without changing the use
 case. Every sort extends `TieBreakingSort` (the Template Method pattern): its final
 `compare` always checks the main number, then the second number, then the item ID,
