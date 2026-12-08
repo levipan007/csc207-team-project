@@ -6,13 +6,12 @@ import interface_adapter.analysis.rank_item.RankItemState;
 import interface_adapter.analysis.rank_item.RankItemViewModel;
 import interface_adapter.analysis.rank_item.RankItemViewModelListener;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -20,6 +19,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
+import view.theme.Fields;
+import view.theme.Page;
+import view.theme.Tables;
+import view.theme.Theme;
 
 /**
  * The "Analysis" tab. Sends ranking requests to {@link RankItemController} and
@@ -44,23 +47,24 @@ public final class AnalyticsView extends JPanel implements RankItemViewModelList
         super(new BorderLayout(0, 14));
         this.viewModel = Objects.requireNonNull(viewModel);
         this.controller = Objects.requireNonNull(controller);
-        setBorder(BorderFactory.createEmptyBorder(22, 24, 20, 24));
+        setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
+        setBackground(Theme.BG_CANVAS);
 
-        final JLabel title = new JLabel("Item ranking");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 25f));
-        final JPanel top = new JPanel(new BorderLayout(0, 12));
+        final JPanel top = new JPanel(new BorderLayout(0, 16));
         top.setOpaque(false);
-        top.add(title, BorderLayout.NORTH);
+        top.add(Page.header("Item ranking", Page.subtitle(new JLabel("Your best and worst sellers over a period."))),
+                BorderLayout.NORTH);
         top.add(buildFilters(), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
         final JTable table = new JTable(tableModel);
         table.setName("analysis.table");
         table.getAccessibleContext().setAccessibleName("Menu items ranked by sales");
-        table.setRowHeight(30);
-        table.setFillsViewportHeight(true);
-        table.getTableHeader().setReorderingAllowed(false);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        final JScrollPane scroll = new JScrollPane(table);
+        Tables.style(table, scroll);
+        final JPanel card = Page.card(new BorderLayout());
+        card.add(scroll, BorderLayout.CENTER);
+        add(card, BorderLayout.CENTER);
 
         message.setName("analysis.message");
         add(message, BorderLayout.SOUTH);
@@ -94,9 +98,12 @@ public final class AnalyticsView extends JPanel implements RankItemViewModelList
         // Re-rank as soon as the user picks a different period or sort.
         period.addActionListener(event -> refresh());
         sort.addActionListener(event -> refresh());
-        filters.add(new JLabel("Period"));
+        Fields.combo(period);
+        Fields.combo(sort);
+        filters.add(Fields.label("Period"));
         filters.add(period);
-        filters.add(new JLabel("Sort by"));
+        filters.add(Box.createHorizontalStrut(12));
+        filters.add(Fields.label("Sort by"));
         filters.add(sort);
         return filters;
     }
@@ -106,7 +113,7 @@ public final class AnalyticsView extends JPanel implements RankItemViewModelList
         final RankItemState state = viewModel.getState();
         tableModel.setRows(state.getRows());
         message.setText(state.getMessage().isEmpty() ? " " : state.getMessage());
-        message.setForeground(state.isError() ? new Color(176, 0, 32) : new Color(76, 91, 103));
+        Page.status(message, state.isError());
     }
 
     /** Shows the ranked rows from the view model. */

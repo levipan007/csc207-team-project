@@ -6,10 +6,8 @@ import interface_adapter.menu_management.sales_summary.SalesSummaryViewModel;
 import interface_adapter.menu_management.sales_summary.SalesSummaryViewModelListener;
 import interface_adapter.menu_management.view_sales_summary.ViewSalesSummaryController;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -27,6 +25,11 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
 import use_case.menu_management.view_sales_summary.TopItemData;
 import use_case.menu_management.view_sales_summary.ViewSalesSummaryOutputData;
+import view.theme.Fields;
+import view.theme.Page;
+import view.theme.PillButton;
+import view.theme.Tables;
+import view.theme.Theme;
 
 /** Date-range sales report screen. All calculations stay in the use-case layer. */
 public final class SalesSummaryView extends JPanel implements SalesSummaryViewModelListener {
@@ -44,34 +47,28 @@ public final class SalesSummaryView extends JPanel implements SalesSummaryViewMo
         super(new BorderLayout(14, 18));
         this.viewModel = viewModel;
         this.controller = controller;
-        setBorder(BorderFactory.createEmptyBorder(22, 24, 20, 24));
-        setBackground(new Color(247, 249, 250));
+        setBorder(BorderFactory.createEmptyBorder(24, 24, 16, 24));
+        setBackground(Theme.BG_CANVAS);
         JPanel top = new JPanel(new BorderLayout(0, 18));
         top.setOpaque(false);
-        JLabel title = new JLabel("Sales summary");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 25f));
-        JLabel subtitle = new JLabel("Completed sales · Canadian dollars · Toronto dates");
-        subtitle.setForeground(new Color(76, 91, 103));
-        JPanel headings = new JPanel(new BorderLayout(0, 6));
-        headings.setOpaque(false);
-        headings.add(title, BorderLayout.NORTH);
-        headings.add(subtitle, BorderLayout.CENTER);
-        top.add(headings, BorderLayout.NORTH);
+        top.add(Page.header("Sales summary",
+                Page.subtitle(new JLabel("Completed sales · Canadian dollars · Toronto dates"))), BorderLayout.NORTH);
         top.add(buildFilters(), BorderLayout.CENTER);
         JPanel metrics = new JPanel(new GridLayout(1, 3, 16, 0));
         metrics.setOpaque(false);
         revenue.setName("sales.revenue");
         orders.setName("sales.orders");
         items.setName("sales.items");
-        metrics.add(metric("Sales revenue", revenue));
-        metrics.add(metric("Completed orders", orders));
-        metrics.add(metric("Items sold", items));
+        metrics.add(Page.stat("Sales revenue", revenue));
+        metrics.add(Page.stat("Completed orders", orders));
+        metrics.add(Page.stat("Items sold", items));
         top.add(metrics, BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
-        JPanel centre = new JPanel(new BorderLayout(0, 10));
-        centre.setOpaque(false);
+        JPanel centre = Page.card(new BorderLayout(0, 10));
         JLabel tableTitle = new JLabel("Items sold in this period");
-        tableTitle.setFont(tableTitle.getFont().deriveFont(Font.BOLD, 16f));
+        tableTitle.setFont(Theme.semibold(16));
+        tableTitle.setForeground(Theme.TEXT_PRIMARY);
+        tableTitle.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 0));
         centre.add(tableTitle, BorderLayout.NORTH);
         JTable table = new JTable(tableModel);
         table.setName("sales.table");
@@ -82,6 +79,7 @@ public final class SalesSummaryView extends JPanel implements SalesSummaryViewMo
         table.getTableHeader().setReorderingAllowed(false);
         JScrollPane salesTable = new JScrollPane(table);
         salesTable.setColumnHeaderView(table.getTableHeader());
+        Tables.style(table, salesTable);
         centre.add(salesTable, BorderLayout.CENTER);
         add(centre, BorderLayout.CENTER);
         message.setName("sales.message");
@@ -90,6 +88,8 @@ public final class SalesSummaryView extends JPanel implements SalesSummaryViewMo
         message.setWrapStyleWord(true);
         message.setPreferredSize(new Dimension(0, 44));
         message.setOpaque(false);
+        message.setFont(Theme.medium(14));
+        message.setBorder(BorderFactory.createEmptyBorder(12, 0, 0, 0));
         message.getAccessibleContext().setAccessibleName("Sales report status");
         add(message, BorderLayout.SOUTH);
         viewModel.addListener(this);
@@ -117,14 +117,16 @@ public final class SalesSummaryView extends JPanel implements SalesSummaryViewMo
         to.setName("sales.to");
         from.setToolTipText("YYYY-MM-DD, inclusive");
         to.setToolTipText("YYYY-MM-DD, inclusive");
-        JLabel startLabel = new JLabel("From");
+        Fields.style(from);
+        Fields.style(to);
+        JLabel startLabel = Fields.label("From");
         startLabel.setLabelFor(from);
-        JLabel endLabel = new JLabel("To");
+        JLabel endLabel = Fields.label("To");
         endLabel.setLabelFor(to);
-        JButton load = new JButton("Show summary");
+        JButton load = new PillButton("Show summary", PillButton.Style.PRIMARY);
         load.setName("sales.refresh");
         load.addActionListener(event -> refresh());
-        JButton month = new JButton("This month");
+        JButton month = new PillButton("This month", PillButton.Style.SECONDARY);
         month.setName("sales.currentMonth");
         month.addActionListener(event -> loadCurrentMonth());
         from.addActionListener(event -> refresh());
@@ -136,21 +138,6 @@ public final class SalesSummaryView extends JPanel implements SalesSummaryViewMo
         filters.add(load);
         filters.add(month);
         return filters;
-    }
-
-    private JPanel metric(String title, JLabel value) {
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(221, 228, 233)),
-                BorderFactory.createEmptyBorder(16, 18, 16, 18)));
-        JLabel label = new JLabel(title);
-        label.setForeground(new Color(76, 91, 103));
-        value.setFont(value.getFont().deriveFont(Font.BOLD, 27f));
-        value.getAccessibleContext().setAccessibleName(title);
-        panel.add(label, BorderLayout.NORTH);
-        panel.add(value, BorderLayout.CENTER);
-        return panel;
     }
 
     @Override
@@ -170,7 +157,7 @@ public final class SalesSummaryView extends JPanel implements SalesSummaryViewMo
         items.setText(report == null ? "—" : Long.toString(report.getItemCount()));
         tableModel.setItems(report == null ? java.util.Collections.emptyList() : report.getTopItems());
         message.setText(state.getMessage());
-        message.setForeground(state.isError() ? new Color(164, 35, 35) : new Color(76, 91, 103));
+        message.setForeground(state.isError() ? Theme.TEXT_DANGER : Theme.TEXT_SECONDARY);
     }
 
     private static final class SalesTableModel extends AbstractTableModel {

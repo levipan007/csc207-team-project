@@ -1,9 +1,13 @@
 package app;
 
+import data_access.AccountDataAccess;
 import data_access.CompletedSalesDataAccess;
+import data_access.JsonAccountDataAccessObject;
 import data_access.JsonCompletedSalesDataAccessObject;
+import data_access.JsonOrderDataAccessObject;
 import data_access.JsonMenuDataAccessObject;
 import data_access.MenuDataAccess;
+import data_access.OrderDataAccess;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.accounts.logged_in.LoggedInViewModel;
 import interface_adapter.accounts.login.LoginViewModel;
@@ -34,6 +38,8 @@ public final class AppBuilder {
     private final Predicate<String> archiveConfirmation;
     private final MenuDataAccess menuDataAccess;
     private final CompletedSalesDataAccess salesDataAccess;
+    private final AccountDataAccess accountDataAccess;
+    private final OrderDataAccess orderDataAccess;
     private AppShell openShell;
 
     public AppBuilder(Path dataDirectory, String truckId) {
@@ -47,9 +53,21 @@ public final class AppBuilder {
                 new JsonCompletedSalesDataAccessObject(dataDirectory));
     }
 
-    /** Uses the given storage, e.g. the Supabase data access objects, instead of local JSON files. */
+    /** Uses the given menu and sales storage, with accounts and orders in JSON files. */
     public AppBuilder(Path dataDirectory, String truckId, Predicate<String> archiveConfirmation,
                       MenuDataAccess menuDataAccess, CompletedSalesDataAccess salesDataAccess) {
+        this(dataDirectory, truckId, archiveConfirmation, menuDataAccess, salesDataAccess,
+                new JsonAccountDataAccessObject(Objects.requireNonNull(dataDirectory, "A data directory is required.")),
+                new JsonOrderDataAccessObject(dataDirectory));
+    }
+
+    /** Uses the given storage for everything, e.g. the Supabase data access objects. */
+    public AppBuilder(Path dataDirectory, String truckId, Predicate<String> archiveConfirmation,
+                      MenuDataAccess menuDataAccess, CompletedSalesDataAccess salesDataAccess,
+                      AccountDataAccess accountDataAccess, OrderDataAccess orderDataAccess) {
+        this.accountDataAccess = Objects.requireNonNull(accountDataAccess,
+                "The account data access object is required.");
+        this.orderDataAccess = Objects.requireNonNull(orderDataAccess, "The order data access object is required.");
         this.dataDirectory = Objects.requireNonNull(dataDirectory, "A data directory is required.");
         if (truckId == null || truckId.trim().isEmpty()) {
             throw new IllegalArgumentException("A truck ID is required.");
@@ -67,7 +85,8 @@ public final class AppBuilder {
     public JTabbedPane buildPanel() {
         final CurrentSession session = new CurrentSession();
         session.logIn("dev-owner", truckId);
-        final AppContext context = new AppContext(dataDirectory, session, menuDataAccess, salesDataAccess);
+        final AppContext context = new AppContext(dataDirectory, session, menuDataAccess, salesDataAccess,
+                accountDataAccess, orderDataAccess);
         return buildTabs(context, new AccountsModule(context));
     }
 
@@ -78,7 +97,8 @@ public final class AppBuilder {
      */
     public JPanel buildWithLogin() {
         final CurrentSession session = new CurrentSession();
-        final AppContext context = new AppContext(dataDirectory, session, menuDataAccess, salesDataAccess);
+        final AppContext context = new AppContext(dataDirectory, session, menuDataAccess, salesDataAccess,
+                accountDataAccess, orderDataAccess);
         final AccountsModule accounts = new AccountsModule(context);
         final CardLayout cardLayout = new CardLayout();
         final JPanel views = new JPanel(cardLayout);

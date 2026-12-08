@@ -6,9 +6,7 @@ import interface_adapter.analysis.weekly_earnings.WeeklyEarningsState;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsViewModel;
 import interface_adapter.analysis.weekly_earnings.WeeklyEarningsViewModelListener;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +19,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.table.AbstractTableModel;
+import view.theme.Fields;
+import view.theme.Page;
+import view.theme.Tables;
+import view.theme.Theme;
 
 /**
  * The "Weekly earnings" screen. Sends the chosen week to {@link WeeklyEarningsController}
@@ -43,25 +45,24 @@ public final class WeeklyEarningsView extends JPanel implements WeeklyEarningsVi
         super(new BorderLayout(0, 14));
         this.viewModel = Objects.requireNonNull(viewModel);
         this.controller = Objects.requireNonNull(controller);
-        setBorder(BorderFactory.createEmptyBorder(22, 24, 20, 24));
+        setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
+        setBackground(Theme.BG_CANVAS);
 
-        final JLabel title = new JLabel("Weekly earnings");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 25f));
-        final JPanel top = new JPanel(new BorderLayout(0, 12));
+        final JPanel top = new JPanel(new BorderLayout(0, 16));
         top.setOpaque(false);
-        top.add(title, BorderLayout.NORTH);
-        top.add(buildFilters(), BorderLayout.CENTER);
         weekLabel.setName("weekly.weekLabel");
-        top.add(weekLabel, BorderLayout.SOUTH);
+        top.add(Page.header("Weekly earnings", Page.subtitle(weekLabel)), BorderLayout.NORTH);
+        top.add(buildFilters(), BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
         final JTable table = new JTable(tableModel);
         table.setName("weekly.table");
         table.getAccessibleContext().setAccessibleName("Revenue for each day of the week");
-        table.setRowHeight(30);
-        table.setFillsViewportHeight(true);
-        table.getTableHeader().setReorderingAllowed(false);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        final JScrollPane scroll = new JScrollPane(table);
+        Tables.style(table, scroll);
+        final JPanel card = Page.card(new BorderLayout());
+        card.add(scroll, BorderLayout.CENTER);
+        add(card, BorderLayout.CENTER);
 
         add(buildSummary(), BorderLayout.SOUTH);
 
@@ -90,23 +91,24 @@ public final class WeeklyEarningsView extends JPanel implements WeeklyEarningsVi
         week.setName("weekly.week");
         // Reload as soon as the user picks a different week.
         week.addActionListener(event -> refresh());
-        filters.add(new JLabel("Week"));
+        Fields.combo(week);
+        filters.add(Fields.label("Week"));
         filters.add(week);
         return filters;
     }
 
     private JPanel buildSummary() {
-        final JPanel summary = new JPanel(new GridLayout(3, 2, 12, 6));
-        summary.setOpaque(false);
         total.setName("weekly.total");
         change.setName("weekly.change");
         message.setName("weekly.message");
-        total.setFont(total.getFont().deriveFont(Font.BOLD, 16f));
-        summary.add(new JLabel("Week total"));
-        summary.add(total);
-        summary.add(new JLabel("Change from the week before"));
-        summary.add(change);
-        summary.add(message);
+        final JPanel stats = new JPanel(new GridLayout(1, 2, 16, 0));
+        stats.setOpaque(false);
+        stats.add(Page.stat("Week total", total));
+        stats.add(Page.stat("Change from the week before", change));
+        final JPanel summary = new JPanel(new BorderLayout(0, 10));
+        summary.setOpaque(false);
+        summary.add(stats, BorderLayout.CENTER);
+        summary.add(message, BorderLayout.SOUTH);
         return summary;
     }
 
@@ -118,7 +120,7 @@ public final class WeeklyEarningsView extends JPanel implements WeeklyEarningsVi
         total.setText(state.getTotal().isEmpty() ? "—" : state.getTotal());
         change.setText(state.getChange().isEmpty() ? "—" : state.getChange());
         message.setText(state.getMessage().isEmpty() ? " " : state.getMessage());
-        message.setForeground(state.isError() ? new Color(176, 0, 32) : new Color(76, 91, 103));
+        Page.status(message, state.isError());
     }
 
     /** Shows the seven day rows from the view model. */

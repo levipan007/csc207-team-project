@@ -12,17 +12,22 @@ import interface_adapter.ordering.place_order.PlaceOrderController;
 import interface_adapter.ordering.view_order_menu.ViewOrderMenuController;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -37,9 +42,12 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import view.theme.Chip;
 import view.theme.PillButton;
 import view.theme.ResponsiveGridLayout;
@@ -49,8 +57,9 @@ import view.theme.Theme;
 
 /**
  * The Figma "v2 / New order" screen. The driver only touches the grid: a tap adds
- * an item, and the stepper on the card changes its quantity. The order panel on
- * the right is read-only apart from Cancel and Place order.
+ * an item, and the stepper on the card changes its quantity. In the order panel
+ * on the right, each line can get a note ("No onions"), which is sent with the
+ * order and shown on the cooking ticket.
  *
  * <p>The same screen edits an open order: {@link #startEditing} loads its lines
  * into the cart, and Place order becomes Save changes.
@@ -70,6 +79,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
     private final Map<String, String> notes = new LinkedHashMap<>();
     private final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JPanel grid = new ScrollablePanel(new ResponsiveGridLayout(160, 16, 0));
+    private final MenuImages images = new MenuImages(grid::repaint);
     private final JPanel lines = new ScrollablePanel(null);
     private final JLabel orderTitle = new JLabel();
     private final JLabel message = new JLabel(" ");
@@ -77,8 +87,12 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
     private final PillButton placeOrder = new PillButton("Place order", PillButton.Style.PRIMARY, 56);
     private final PillButton cancel = new PillButton("Cancel", PillButton.Style.DANGER, 56);
     private String category = ALL;
+    /** The menu the grid was last drawn from, or null before the first draw. */
+    private List<String> shownOptions;
     private int seenPlacedCount;
     private String editingOrderId;
+    /** The item whose note is being typed, or null. */
+    private String noteEditing;
     private int editingOrderNumber;
 
     public NewOrderView(NewOrderViewModel viewModel, PlaceOrderController placeController,
@@ -135,13 +149,31 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         for (MenuOption option : state.getOptions()) {
             options.put(option.getId(), option);
         }
+        final List<String> keys = optionKeys(options.values());
+        boolean gridChanged = !keys.equals(shownOptions);
+        shownOptions = keys;
         if (state.getPlacedCount() != seenPlacedCount) {
             seenPlacedCount = state.getPlacedCount();
             clearCart();
+            gridChanged = true;
         }
         showMessage(state.getMessage(), state.isError());
-        rebuildChips();
-        render();
+        // Loading the open orders only changes the order number, so the menu grid is
+        // only rebuilt when the menu or the cart actually changed.
+        if (gridChanged) {
+            rebuildChips();
+            renderGrid();
+        }
+        renderOrder();
+    }
+
+    private static List<String> optionKeys(Iterable<MenuOption> values) {
+        final List<String> keys = new ArrayList<>();
+        for (MenuOption option : values) {
+            keys.add(option.getId() + "|" + option.getName() + "|" + option.getPriceCents() + "|"
+                    + option.getCategory() + "|" + option.isAvailable() + "|" + option.getImageReference());
+        }
+        return keys;
     }
 
     private JPanel buildPicker() {
@@ -266,6 +298,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         cart.clear();
         notes.clear();
         offMenu.clear();
+        noteEditing = null;
         editingOrderId = null;
         editingOrderNumber = 0;
     }
@@ -276,6 +309,9 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         if (quantity <= 0) {
             cart.remove(option.getId());
             notes.remove(option.getId());
+            if (option.getId().equals(noteEditing)) {
+                noteEditing = null;
+            }
         }
         else {
             cart.put(option.getId(), quantity);
@@ -289,6 +325,11 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
     }
 
     private void render() {
+        renderGrid();
+        renderOrder();
+    }
+
+    private void renderGrid() {
         grid.removeAll();
         for (MenuOption option : options.values()) {
             if (ALL.equals(category) || option.getCategory().equals(category)) {
@@ -303,7 +344,9 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         }
         grid.revalidate();
         grid.repaint();
+    }
 
+    private void renderOrder() {
         lines.removeAll();
         long sum = 0;
         for (Map.Entry<String, Integer> entry : cart.entrySet()) {
@@ -316,8 +359,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
             if (lines.getComponentCount() > 0) {
                 lines.add(Box.createVerticalStrut(14));
             }
-            lines.add(new OrderLine(entry.getValue(), option.getName(), notes.get(entry.getKey()),
-                    money(lineTotal)));
+            lines.add(cartLine(entry.getKey(), option, entry.getValue(), lineTotal));
         }
         if (cart.isEmpty()) {
             final JLabel empty = new JLabel("Tap an item to add it");
@@ -342,6 +384,85 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         total.setText(money(sum));
         placeOrder.setEnabled(!cart.isEmpty());
         cancel.setEnabled(!cart.isEmpty() || isEditing());
+    }
+
+    /** A cart line, with an "Add note" link under it that opens a one-line note field. */
+    private JComponent cartLine(String itemId, MenuOption option, int quantity, long lineTotal) {
+        final JPanel line = new JPanel() {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        line.setOpaque(false);
+        line.setLayout(new BoxLayout(line, BoxLayout.Y_AXIS));
+        line.setAlignmentX(LEFT_ALIGNMENT);
+        final String note = notes.get(itemId);
+        if (itemId.equals(noteEditing)) {
+            line.add(new OrderLine(quantity, option.getName(), null, money(lineTotal)));
+            line.add(Box.createVerticalStrut(6));
+            line.add(noteField(itemId, option, note));
+        }
+        else {
+            line.add(new OrderLine(quantity, option.getName(), note, money(lineTotal)));
+            line.add(noteLink(itemId, option, note));
+        }
+        return line;
+    }
+
+    private JComponent noteLink(String itemId, MenuOption option, String note) {
+        final JButton link = new JButton(note == null ? "Add note" : "Edit note");
+        link.setName("order.addNote." + option.getName());
+        link.setFont(Theme.medium(13));
+        link.setForeground(Theme.TEXT_ACCENT);
+        link.setContentAreaFilled(false);
+        link.setFocusPainted(false);
+        link.setBorderPainted(false);
+        // Lines up with the item name, past the quantity column.
+        link.setBorder(BorderFactory.createEmptyBorder(4, 34, 0, 0));
+        link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        link.setAlignmentX(LEFT_ALIGNMENT);
+        link.addActionListener(event -> {
+            noteEditing = itemId;
+            render();
+        });
+        return link;
+    }
+
+    /** Enter or clicking away saves the note. An empty note removes it. */
+    private JComponent noteField(String itemId, MenuOption option, String note) {
+        final JTextField field = new JTextField(note == null ? "" : note);
+        field.setName("order.note." + option.getName());
+        field.setFont(Theme.regular(13));
+        field.setForeground(Theme.TEXT_PRIMARY);
+        field.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER_DEFAULT), BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, field.getPreferredSize().height));
+        field.addActionListener(event -> saveNote(itemId, field.getText()));
+        field.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent event) {
+                saveNote(itemId, field.getText());
+            }
+        });
+        SwingUtilities.invokeLater(field::requestFocusInWindow);
+        return field;
+    }
+
+    private void saveNote(String itemId, String text) {
+        if (!itemId.equals(noteEditing)) {
+            return;
+        }
+        noteEditing = null;
+        final String note = text == null ? "" : text.trim();
+        if (note.isEmpty()) {
+            notes.remove(itemId);
+        }
+        else {
+            notes.put(itemId, note);
+        }
+        render();
     }
 
     private void showMessage(String text, boolean error) {
@@ -382,7 +503,7 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
             if (stepper != null) {
                 add(stepper);
             }
-            card = new MenuCard(option, quantity > 0);
+            card = new MenuCard(option, quantity > 0, images);
             add(card);
             if (option.isAvailable()) {
                 card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -409,15 +530,17 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
         }
     }
 
-    /** Card/Menu item in its Default, Sold out and In order states. */
+    /** Card/Menu item in its Default, Sold out and In order states, with the item's picture on top. */
     private static final class MenuCard extends JPanel {
         private static final int IMAGE_HEIGHT = 104;
         private final MenuOption option;
         private final boolean inOrder;
+        private final MenuImages images;
 
-        MenuCard(MenuOption option, boolean inOrder) {
+        MenuCard(MenuOption option, boolean inOrder, MenuImages images) {
             this.option = option;
             this.inOrder = inOrder;
+            this.images = images;
             setOpaque(false);
             getAccessibleContext().setAccessibleName(option.getName());
         }
@@ -440,6 +563,18 @@ public final class NewOrderView extends JPanel implements NewOrderViewModelListe
             g.clip(shape);
             g.setColor(Theme.BG_PLACEHOLDER);
             g.fillRect(0, 0, w, IMAGE_HEIGHT);
+            final BufferedImage picture = images.get(option.getImageReference());
+            if (picture != null) {
+                // Cover the image area: scale to fill it, then crop the overflow evenly.
+                final double scale = Math.max((double) w / picture.getWidth(),
+                        (double) IMAGE_HEIGHT / picture.getHeight());
+                final int drawWidth = (int) Math.ceil(picture.getWidth() * scale);
+                final int drawHeight = (int) Math.ceil(picture.getHeight() * scale);
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.clip(new Rectangle(0, 0, w, IMAGE_HEIGHT));
+                g.drawImage(picture, (w - drawWidth) / 2, (IMAGE_HEIGHT - drawHeight) / 2, drawWidth, drawHeight,
+                        null);
+            }
             g.setClip(oldClip);
 
             g.setFont(Theme.semibold(14));

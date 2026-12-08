@@ -4,15 +4,23 @@ import interface_adapter.accounts.login.LoginController;
 import interface_adapter.accounts.login.LoginState;
 import interface_adapter.accounts.login.LoginViewModel;
 import interface_adapter.accounts.login.LoginViewModelListener;
-import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import view.theme.Fields;
+import view.theme.PillButton;
+import view.theme.RoundedPanel;
+import view.theme.Theme;
+import view.theme.TruckLogo;
 
 /** The login screen: username, password, and a link to create an account. */
 public class LoginView extends JPanel implements LoginViewModelListener {
@@ -30,30 +38,65 @@ public class LoginView extends JPanel implements LoginViewModelListener {
         passwordField.setName("login.password");
         messageLabel.setName("login.message");
 
-        JButton logInButton = new JButton("Log in");
+        setBackground(Theme.BG_CANVAS);
+        Fields.style(usernameField);
+        Fields.style(passwordField);
+        messageLabel.setFont(Theme.medium(13));
+
+        JButton logInButton = new PillButton("Log in", PillButton.Style.PRIMARY, 44);
         logInButton.setName("login.submit");
         logInButton.addActionListener(event -> loginController.execute(usernameField.getText(),
                 new String(passwordField.getPassword())));
         // Pressing Enter in the password box also logs in.
         passwordField.addActionListener(event -> logInButton.doClick());
 
-        JButton signUpButton = new JButton("Create an account");
+        JButton signUpButton = new PillButton("Create an account", PillButton.Style.SECONDARY, 44);
         signUpButton.setName("login.toSignUp");
         signUpButton.addActionListener(event -> loginController.switchToSignUpView());
 
-        JPanel form = new JPanel(new GridLayout(0, 1, 6, 6));
-        form.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        JLabel title = new JLabel("TruckTrack - Log in");
-        title.setFont(title.getFont().deriveFont(18f));
-        form.add(title);
-        form.add(new JLabel("Username"));
-        form.add(usernameField);
-        form.add(new JLabel("Password"));
-        form.add(passwordField);
-        form.add(messageLabel);
-        form.add(logInButton);
-        form.add(signUpButton);
+        RoundedPanel form = new RoundedPanel(null, Theme.BG_SURFACE, Theme.BORDER_DEFAULT, Theme.RADIUS_LG) {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(380, super.getPreferredSize().height);
+            }
+        };
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
+        form.setBorder(BorderFactory.createEmptyBorder(32, 32, 32, 32));
+        JLabel logo = new JLabel(new TruckLogo(40));
+        logo.setHorizontalAlignment(JLabel.LEFT);
+        form.add(row(logo));
+        form.add(Box.createVerticalStrut(16));
+        JLabel title = new JLabel("Welcome back");
+        title.setFont(Theme.bold(24));
+        title.setForeground(Theme.TEXT_PRIMARY);
+        form.add(row(title));
+        form.add(Box.createVerticalStrut(4));
+        JLabel subtitle = new JLabel("Log in to TruckTrack to start taking orders.");
+        subtitle.setFont(Theme.regular(14));
+        subtitle.setForeground(Theme.TEXT_SECONDARY);
+        form.add(row(subtitle));
+        form.add(Box.createVerticalStrut(24));
+        form.add(row(Fields.label("Username")));
+        form.add(Box.createVerticalStrut(6));
+        form.add(row(usernameField));
+        form.add(Box.createVerticalStrut(14));
+        form.add(row(Fields.label("Password")));
+        form.add(Box.createVerticalStrut(6));
+        form.add(row(passwordField));
+        form.add(Box.createVerticalStrut(10));
+        form.add(row(messageLabel));
+        form.add(Box.createVerticalStrut(10));
+        form.add(row(logInButton));
+        form.add(Box.createVerticalStrut(10));
+        form.add(row(signUpButton));
         add(form);
+    }
+
+    /** Lines a component up on the left and lets it fill the card's width. */
+    private static JComponent row(JComponent component) {
+        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        component.setMaximumSize(new Dimension(Integer.MAX_VALUE, component.getPreferredSize().height));
+        return component;
     }
 
     @Override
@@ -67,6 +110,6 @@ public class LoginView extends JPanel implements LoginViewModelListener {
             usernameField.setText(state.getUsername());
         }
         messageLabel.setText(state.getMessage().isEmpty() ? " " : state.getMessage());
-        messageLabel.setForeground(state.isError() ? Color.RED.darker() : new Color(0, 120, 0));
+        messageLabel.setForeground(state.isError() ? Theme.TEXT_DANGER : Theme.TEXT_SUCCESS);
     }
 }
