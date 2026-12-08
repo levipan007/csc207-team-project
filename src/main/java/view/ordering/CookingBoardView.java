@@ -226,13 +226,15 @@ public final class CookingBoardView extends JPanel implements OrderBoardViewMode
         header.add(timerSlot, BorderLayout.EAST);
         header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
         card.add(header);
-        // Order priority (Heng): e.g. "Cook 1st · Already cooking", on orders that still need cooking.
+        // Order priority (Heng): e.g. "Cook 1st", on orders that still need cooking.
         if (row.getPriorityRank() > 0) {
             final JLabel priority = new JLabel(row.getPriorityReason());
             priority.setName("cooking.priority." + row.getOrderNumber());
             priority.setFont(Theme.semibold(13));
             priority.setForeground(Theme.TEXT_ACCENT);
             priority.setAlignmentX(Component.LEFT_ALIGNMENT);
+            // Full card width: at its own tight width the last letter was clipped on macOS.
+            priority.setMaximumSize(new Dimension(Integer.MAX_VALUE, priority.getPreferredSize().height));
             card.add(priority);
         }
         card.add(Box.createVerticalStrut(12));

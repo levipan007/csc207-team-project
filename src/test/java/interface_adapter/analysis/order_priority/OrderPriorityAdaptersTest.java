@@ -36,7 +36,7 @@ class OrderPriorityAdaptersTest {
         OrderBoardViewModel board = boardWith(
                 ticket("cooking", 2).withPriority(5, "old label"),
                 ticket("placed", 3),
-                ticket("ready", 1).withPriority(1, "Cook 1st · Already cooking"));
+                ticket("ready", 1).withPriority(1, "Cook 1st"));
         board.getState().succeed("Order #3 placed.");
         int[] notified = {0};
         board.addListener(() -> notified[0]++);
@@ -47,9 +47,9 @@ class OrderPriorityAdaptersTest {
 
         List<OrderTicketRow> tickets = board.getState().getTickets();
         assertEquals(1, tickets.get(0).getPriorityRank());
-        assertEquals("Cook 1st · Already cooking", tickets.get(0).getPriorityReason());
+        assertEquals("Cook 1st", tickets.get(0).getPriorityReason());
         assertEquals(2, tickets.get(1).getPriorityRank());
-        assertEquals("Cook 2nd · Waiting to start", tickets.get(1).getPriorityReason());
+        assertEquals("Cook 2nd", tickets.get(1).getPriorityReason());
         assertEquals(0, tickets.get(2).getPriorityRank());
         assertEquals("", tickets.get(2).getPriorityReason());
         assertEquals("Order #3 placed.", board.getState().getMessage());
@@ -75,7 +75,7 @@ class OrderPriorityAdaptersTest {
         // The order was just marked ready, then ranking failed: its old label is no longer true.
         OrderBoardViewModel board = boardWith(
                 new OrderTicketRow("ready", 1, List.of("1 × Taco"), "Ready", "READY", NOON)
-                        .withPriority(1, "Cook 1st · Already cooking"));
+                        .withPriority(1, "Cook 1st"));
         int[] notified = {0};
         board.addListener(() -> notified[0]++);
 

@@ -69,8 +69,8 @@ public final class AnalysisModule implements AppModule {
     }
 
     /**
-     * Order priority labels each open order on the Cooking tab's board, e.g. "Cook 1st ·
-     * Already cooking". It reads the orders through the ordering area's storage and ranks
+     * Order priority labels each open order on the Cooking tab's board, e.g. "Cook
+     * 1st". It reads the orders through the ordering area's storage and ranks
      * them again every time the board changes.
      */
     private void addOrderPriority() {

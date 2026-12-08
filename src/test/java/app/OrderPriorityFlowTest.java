@@ -39,18 +39,18 @@ class OrderPriorityFlowTest {
 
         SwingUtilities.invokeAndWait(() -> {
             final Container cooking = build();
-            assertEquals("Cook 1st · Waiting to start", label(cooking, "cooking.priority.1"));
-            assertEquals("Cook 2nd · Waiting to start", label(cooking, "cooking.priority.2"));
+            assertEquals("Cook 1st", label(cooking, "cooking.priority.1"));
+            assertEquals("Cook 2nd", label(cooking, "cooking.priority.2"));
 
             // Starting the newer order first puts it at the top: finish what was started.
             find(cooking, "cooking.action.2", JButton.class).doClick();
-            assertEquals("Cook 1st · Already cooking", label(cooking, "cooking.priority.2"));
-            assertEquals("Cook 2nd · Waiting to start", label(cooking, "cooking.priority.1"));
+            assertEquals("Cook 1st", label(cooking, "cooking.priority.2"));
+            assertEquals("Cook 2nd", label(cooking, "cooking.priority.1"));
 
             // Once it is ready it needs no more cooking, so it loses its label.
             find(cooking, "cooking.action.2", JButton.class).doClick();
             assertNull(find(cooking, "cooking.priority.2", JLabel.class));
-            assertEquals("Cook 1st · Waiting to start", label(cooking, "cooking.priority.1"));
+            assertEquals("Cook 1st", label(cooking, "cooking.priority.1"));
         });
     }
 
