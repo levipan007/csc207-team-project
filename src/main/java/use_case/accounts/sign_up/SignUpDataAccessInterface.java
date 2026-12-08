@@ -10,4 +10,12 @@ public interface SignUpDataAccessInterface {
 
     /** Saves a new owner together with their truck. */
     void save(Owner owner, Truck truck);
+
+    /**
+     * Saves a new account. Storage that keeps the owner's hash ignores the raw password;
+     * storage that checks passwords itself, like Supabase Auth, registers it there.
+     */
+    default void save(Owner owner, Truck truck, String rawPassword) {
+        save(owner, truck);
+    }
 }

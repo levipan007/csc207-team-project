@@ -13,7 +13,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -48,14 +47,18 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
 import javax.swing.table.TableRowSorter;
 import use_case.menu_management.menu.MenuItemData;
+import view.theme.Fields;
+import view.theme.PillButton;
+import view.theme.RoundedPanel;
+import view.theme.Tables;
+import view.theme.Theme;
+import view.theme.ThinScrollBarUI;
 
 /** Menu screen: forwards actions to controllers and displays view-model data. */
 public final class MenuView extends JPanel implements MenuViewModelListener {
-    private static final Color INK = new Color(29, 48, 62);
-    private static final Color ERROR = new Color(164, 35, 35);
-    private static final Color MUTED = new Color(76, 91, 103);
     private final MenuViewModel viewModel;
     private final AddMenuItemController addController;
     private final EditMenuItemController editController;
@@ -77,10 +80,11 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
     private final JLabel preview = new JLabel("No image selected", SwingConstants.CENTER);
     private final JLabel editorTitle = new JLabel("Add menu item");
     private final JTextArea message = new JTextArea(2, 20);
-    private final JButton editButton = button("Edit selected", "menu.edit");
-    private final JButton availabilityButton = button("Mark sold out", "menu.availability");
-    private final JButton archiveButton = button("Archive", "menu.archive");
-    private final JButton saveButton = button("Add item", "menu.save");
+    private final JButton editButton = button("Edit selected", "menu.edit", PillButton.Style.SECONDARY);
+    private final JButton availabilityButton = button("Mark sold out", "menu.availability",
+            PillButton.Style.SECONDARY);
+    private final JButton archiveButton = button("Archive", "menu.archive", PillButton.Style.DANGER);
+    private final JButton saveButton = button("Add item", "menu.save", PillButton.Style.PRIMARY);
     private String editingId;
     private long lastChange;
 
@@ -104,10 +108,15 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         this.availabilityController = availabilityController;
         this.viewController = viewController;
         confirmArchive = archiveConfirmation == null ? this::askToArchive : archiveConfirmation;
-        setBorder(BorderFactory.createEmptyBorder(20, 22, 18, 22));
-        setBackground(new Color(247, 249, 250));
+        setBorder(BorderFactory.createEmptyBorder(24, 24, 16, 24));
+        setBackground(Theme.BG_CANVAS);
         add(buildHeader(), BorderLayout.NORTH);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildCatalogue(), buildEditor());
+        // A plain gap between the two cards instead of the platform's grab handle.
+        split.setUI(new BasicSplitPaneUI());
+        ((BasicSplitPaneUI) split.getUI()).getDivider().setBorder(null);
+        split.setDividerSize(16);
+        split.setOpaque(false);
         split.setBorder(null);
         split.setResizeWeight(0.65);
         split.setContinuousLayout(true);
@@ -118,6 +127,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         message.setWrapStyleWord(true);
         message.setPreferredSize(new Dimension(0, 44));
         message.setOpaque(false);
+        message.setFont(Theme.medium(14));
         message.getAccessibleContext().setAccessibleName("Menu operation status");
         add(message, BorderLayout.SOUTH);
         viewModel.addListener(this);
@@ -132,10 +142,11 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         JPanel header = new JPanel(new BorderLayout(12, 10));
         header.setOpaque(false);
         JLabel title = new JLabel("Your menu");
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 25f));
-        title.setForeground(INK);
+        title.setFont(Theme.bold(22));
+        title.setForeground(Theme.TEXT_PRIMARY);
         JLabel subtitle = new JLabel("Manage items, prices, images and what is available to order.");
-        subtitle.setForeground(MUTED);
+        subtitle.setFont(Theme.regular(14));
+        subtitle.setForeground(Theme.TEXT_SECONDARY);
         JPanel titles = new JPanel(new BorderLayout(0, 5));
         titles.setOpaque(false);
         titles.add(title, BorderLayout.NORTH);
@@ -143,9 +154,9 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         header.add(titles, BorderLayout.CENTER);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         controls.setOpaque(false);
-        JButton refreshButton = button("Refresh", "menu.refresh");
+        JButton refreshButton = button("Refresh", "menu.refresh", PillButton.Style.SECONDARY);
         refreshButton.addActionListener(event -> refresh());
-        JButton addButton = button("New item", "menu.new");
+        JButton addButton = button("New item", "menu.new", PillButton.Style.PRIMARY);
         addButton.addActionListener(event -> clearEditor());
         controls.add(refreshButton);
         controls.add(addButton);
@@ -154,15 +165,18 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
     }
 
     private JPanel buildCatalogue() {
-        JPanel panel = new JPanel(new BorderLayout(8, 10));
-        panel.setOpaque(false);
+        RoundedPanel panel = new RoundedPanel(new BorderLayout(8, 12), Theme.BG_SURFACE, Theme.BORDER_DEFAULT,
+                Theme.RADIUS_LG);
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         panel.setMinimumSize(new Dimension(360, 400));
         JPanel filters = new JPanel(new BorderLayout(10, 0));
         filters.setOpaque(false);
         search.setName("menu.search");
         search.setToolTipText("Search item names or descriptions");
         search.getAccessibleContext().setAccessibleName("Search menu items");
-        JLabel searchLabel = new JLabel("Search");
+        Fields.style(search);
+        Fields.checkbox(showArchived);
+        JLabel searchLabel = Fields.label("Search");
         searchLabel.setLabelFor(search);
         filters.add(searchLabel, BorderLayout.WEST);
         filters.add(search, BorderLayout.CENTER);
@@ -182,22 +196,26 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         table.setGridColor(new Color(228, 233, 237));
         table.getTableHeader().setReorderingAllowed(false);
         table.getColumnModel().getColumn(0).setPreferredWidth(160);
-        table.getColumnModel().getColumn(1).setPreferredWidth(80);
+        table.getColumnModel().getColumn(1).setPreferredWidth(90);
+        table.getColumnModel().getColumn(1).setMinWidth(80);
         table.getColumnModel().getColumn(1).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
             @Override
             protected void setValue(Object value) {
                 setText(value == null ? "" : MoneyFormatter.format((Long) value));
             }
         });
-        table.getColumnModel().getColumn(2).setPreferredWidth(90);
-        table.getColumnModel().getColumn(3).setPreferredWidth(210);
+        table.getColumnModel().getColumn(2).setPreferredWidth(105);
+        table.getColumnModel().getColumn(2).setMinWidth(95);
+        table.getColumnModel().getColumn(3).setPreferredWidth(190);
         table.getColumnModel().getColumn(4).setPreferredWidth(100);
-        table.getColumnModel().getColumn(5).setPreferredWidth(90);
+        table.getColumnModel().getColumn(5).setPreferredWidth(100);
+        table.getColumnModel().getColumn(5).setMinWidth(90);
         table.getSelectionModel().addListSelectionListener(event -> updateActions());
         JScrollPane catalogue = new JScrollPane(table);
         catalogue.setColumnHeaderView(table.getTableHeader());
+        Tables.style(table, catalogue);
         panel.add(catalogue, BorderLayout.CENTER);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         actions.setOpaque(false);
         editButton.addActionListener(event -> editSelected());
         availabilityButton.addActionListener(event -> changeSelectedAvailability());
@@ -212,10 +230,10 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
     private JPanel buildEditor() {
         JPanel panel = new FormPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 8, 16));
-        panel.setBackground(Color.WHITE);
-        editorTitle.setFont(editorTitle.getFont().deriveFont(Font.BOLD, 18f));
-        editorTitle.setForeground(INK);
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
+        panel.setBackground(Theme.BG_SURFACE);
+        editorTitle.setFont(Theme.bold(20));
+        editorTitle.setForeground(Theme.TEXT_PRIMARY);
         editorTitle.setAlignmentX(LEFT_ALIGNMENT);
         panel.add(editorTitle);
         panel.add(Box.createVerticalStrut(16));
@@ -230,65 +248,71 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         price.setToolTipText("For example: 9.50");
         addField(panel, "Category", category);
         addField(panel, "Prep time (minutes)", prepTime);
-        description.setLineWrap(true);
-        description.setWrapStyleWord(true);
-        addField(panel, "Description", new JScrollPane(description));
+        addField(panel, "Description", Fields.area(description, 84));
         imageReference.setEditable(false);
         addField(panel, "Local image (optional)", imageReference);
-        JButton chooseImage = button("Choose image…", "menu.chooseImage");
+        JButton chooseImage = button("Choose image…", "menu.chooseImage", PillButton.Style.SECONDARY);
         chooseImage.addActionListener(event -> chooseImage());
-        JButton clearImage = button("Remove image", "menu.clearImage");
+        JButton clearImage = button("Remove image", "menu.clearImage", PillButton.Style.SECONDARY);
         clearImage.addActionListener(event -> {
             imageReference.setText("");
             updateImagePreview();
         });
+        // Stacked, so neither button is cut off when the editor is narrow.
         chooseImage.setAlignmentX(LEFT_ALIGNMENT);
         clearImage.setAlignmentX(LEFT_ALIGNMENT);
         panel.add(chooseImage);
-        panel.add(Box.createVerticalStrut(4));
+        panel.add(Box.createVerticalStrut(8));
         panel.add(clearImage);
-        panel.add(Box.createVerticalStrut(10));
-        preview.setName("menu.imagePreview");
-        preview.setAlignmentX(LEFT_ALIGNMENT);
-        preview.setPreferredSize(new Dimension(280, 125));
-        preview.setMinimumSize(new Dimension(240, 100));
-        preview.setMaximumSize(new Dimension(Integer.MAX_VALUE, 125));
-        preview.setOpaque(true);
-        preview.setBackground(new Color(242, 245, 247));
-        preview.setForeground(MUTED);
-        preview.getAccessibleContext().setAccessibleName("Menu item image preview");
-        panel.add(preview);
         panel.add(Box.createVerticalStrut(12));
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 0));
+        preview.setName("menu.imagePreview");
+        preview.setOpaque(false);
+        preview.setFont(Theme.medium(13));
+        preview.setForeground(Theme.TEXT_SECONDARY);
+        preview.getAccessibleContext().setAccessibleName("Menu item image preview");
+        RoundedPanel previewCard = new RoundedPanel(new BorderLayout(), Theme.BG_SUBTLE, null, Theme.RADIUS_SM);
+        previewCard.add(preview, BorderLayout.CENTER);
+        previewCard.setAlignmentX(LEFT_ALIGNMENT);
+        previewCard.setPreferredSize(new Dimension(280, 125));
+        previewCard.setMinimumSize(new Dimension(240, 100));
+        previewCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 125));
+        panel.add(previewCard);
+        panel.add(Box.createVerticalStrut(12));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         actions.setOpaque(false);
         actions.setAlignmentX(LEFT_ALIGNMENT);
         actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         saveButton.addActionListener(event -> save());
-        JButton cancel = button("Cancel editing", "menu.cancelEdit");
+        JButton cancel = button("Cancel editing", "menu.cancelEdit", PillButton.Style.SECONDARY);
         cancel.addActionListener(event -> clearEditor());
         actions.add(saveButton);
         actions.add(cancel);
-        actions.setBorder(BorderFactory.createEmptyBorder(8, 12, 10, 12));
-        JPanel editor = new JPanel(new BorderLayout());
+        actions.setBorder(BorderFactory.createEmptyBorder(12, 4, 4, 4));
+        RoundedPanel editor = new RoundedPanel(new BorderLayout(), Theme.BG_SURFACE, Theme.BORDER_DEFAULT,
+                Theme.RADIUS_LG);
         editor.setName("menu.editor");
-        editor.setBackground(Color.WHITE);
-        editor.setBorder(BorderFactory.createLineBorder(new Color(221, 228, 233)));
+        editor.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         editor.setMinimumSize(new Dimension(300, 300));
         editor.setPreferredSize(new Dimension(350, 520));
         JScrollPane fields = new JScrollPane(panel, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         fields.setName("menu.editorScroll");
         fields.setBorder(null);
-        fields.getViewport().setBackground(Color.WHITE);
+        fields.getViewport().setBackground(Theme.BG_SURFACE);
         fields.getVerticalScrollBar().setUnitIncrement(18);
+        fields.getVerticalScrollBar().setUI(new ThinScrollBarUI());
+        fields.getVerticalScrollBar().setOpaque(false);
         editor.add(fields, BorderLayout.CENTER);
         editor.add(actions, BorderLayout.SOUTH);
         return editor;
     }
 
     private void addField(JPanel panel, String labelText, javax.swing.JComponent component) {
-        JLabel label = new JLabel(labelText);
+        JLabel label = Fields.label(labelText);
         label.setAlignmentX(LEFT_ALIGNMENT);
+        if (component instanceof JTextField) {
+            Fields.style((JTextField) component);
+        }
         javax.swing.JComponent labelled = component;
         if (component instanceof JScrollPane
                 && ((JScrollPane) component).getViewport().getView() instanceof javax.swing.JComponent) {
@@ -297,12 +321,12 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         label.setLabelFor(labelled);
         labelled.getAccessibleContext().setAccessibleName(labelText);
         panel.add(label);
-        panel.add(Box.createVerticalStrut(4));
+        panel.add(Box.createVerticalStrut(6));
         component.setAlignmentX(LEFT_ALIGNMENT);
         component.setMaximumSize(new Dimension(Integer.MAX_VALUE,
-                component instanceof JScrollPane ? 65 : 30));
+                component instanceof JScrollPane ? 84 : component.getPreferredSize().height));
         panel.add(component);
-        panel.add(Box.createVerticalStrut(10));
+        panel.add(Box.createVerticalStrut(14));
     }
 
     private void save() {
@@ -462,7 +486,7 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
             }
         }
         message.setText(state.getMessage());
-        message.setForeground(state.isError() ? ERROR : MUTED);
+        message.setForeground(state.isError() ? Theme.TEXT_DANGER : Theme.TEXT_SECONDARY);
         if (lastChange != state.getSuccessfulChange() && state.shouldCloseEditor()) { clearEditor(); }
         if (editingId != null && state.getItems().stream()
                 .noneMatch(item -> item.getId().equals(editingId) && !item.isArchived())) {
@@ -472,8 +496,8 @@ public final class MenuView extends JPanel implements MenuViewModelListener {
         updateActions();
     }
 
-    private static JButton button(String label, String componentName) {
-        JButton result = new JButton(label);
+    private static JButton button(String label, String componentName, PillButton.Style style) {
+        JButton result = new PillButton(label, style);
         result.setName(componentName);
         return result;
     }

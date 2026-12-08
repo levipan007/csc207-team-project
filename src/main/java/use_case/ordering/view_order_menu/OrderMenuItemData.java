@@ -10,6 +10,8 @@ public final class OrderMenuItemData {
     private final long priceCents;
     private final String category;
     private final boolean available;
+    private final String imageReference;
+    private final int prepTimeMinutes;
 
     public OrderMenuItemData(MenuItem item) {
         Objects.requireNonNull(item, "item");
@@ -18,6 +20,8 @@ public final class OrderMenuItemData {
         this.priceCents = item.getPriceCents();
         this.category = item.getCategory();
         this.available = item.isAvailable();
+        this.imageReference = item.getImageReference() == null ? "" : item.getImageReference();
+        this.prepTimeMinutes = item.getPrepTimeMinutes();
     }
 
     public String getId() { return id; }
@@ -27,4 +31,10 @@ public final class OrderMenuItemData {
 
     /** False when the item is sold out. */
     public boolean isAvailable() { return available; }
+
+    /** The item's local image file, or empty when it has none. */
+    public String getImageReference() { return imageReference; }
+
+    /** How long the item takes to make, as set on the Menu tab (0 when not set). */
+    public int getPrepTimeMinutes() { return prepTimeMinutes; }
 }

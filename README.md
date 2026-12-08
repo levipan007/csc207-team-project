@@ -62,24 +62,29 @@ For the documented sample fixture and integration instructions, see
 
 ## Cloud storage (Supabase)
 
-The menu and completed sales can also be stored in Supabase, through its REST API.
-The app uses Java's built-in HTTP client, so there is no extra dependency.
+Everything (accounts, menu, orders and sales) can be stored in Supabase, through
+its REST API and Supabase Auth. The app uses Java's built-in HTTP client, so there
+is no extra dependency.
 
-1. In the Supabase SQL editor, run [`supabase/schema.sql`](supabase/schema.sql).
-   It creates `menu_items`, `completed_sales` and `sale_lines`. It also creates
-   suggested `trucks`, `owners`, `orders` and `order_items` tables, which each
-   area's owner can change.
-2. Copy `.env.example` to `.env` (git-ignored) and fill in `SUPABASE_URL` and
+1. In the dashboard, open Authentication > Sign In / Providers > Email and turn
+   off **Confirm email**. Owners sign up with a username, which the app turns into
+   a stand-in email (`username@trucktrack.app`), so no confirmation could arrive.
+2. In the Supabase SQL editor, run [`supabase/schema.sql`](supabase/schema.sql).
+   It's safe to re-run, and it upgrades a project made from an older copy.
+3. Copy `.env.example` to `.env` (git-ignored) and fill in `SUPABASE_URL` and
    `SUPABASE_ANON_KEY` from Project Settings > API. Environment variables with
    the same names also work.
-3. Run `mvn exec:java`. When credentials are found the app uses Supabase, and it
-   prints which storage it chose. Use `--storage json` or `--storage supabase` to
-   pick one explicitly.
+4. Run `mvn compile exec:java`. When credentials are found the app uses Supabase,
+   and it prints which storage it chose. Use `--storage json` or
+   `--storage supabase` to pick one explicitly. Development mode (`--truck-id`)
+   skips login, so it always uses local JSON.
 
-The Row Level Security policies in the schema are for development only. They let
-anyone with the anon key read and write every row, and we should tighten them once
-login exists. Images still stay local. Tests never touch the network: the Supabase
-data access objects are tested with a fake HTTP transport.
+Security: passwords live only in Supabase Auth; no table stores a password or a
+hash. Row-level security lets a logged-in owner see and change only their own
+truck's rows, and the anon key that ships in the app can't read any table. For
+browsing, the `order_overview` and `sales_overview` views show each order and sale
+with its truck, owner, order number and total. Images still stay local. Tests
+never touch the network: the Supabase classes are tested with a fake HTTP transport.
 
 ## Levi's user story and use cases
 
@@ -137,8 +142,8 @@ Use cases:
 | Finish order | Owner presses Hand over. The order is completed and saved as a sale, so it shows in the sales summary. | The order isn't ready. |
 
 Progress so far: all six use cases work and have tests, as do loading the open
-orders and the menu for the order screen. Orders are saved in `data/orders.json`
-(also when the menu and sales use Supabase), so open tickets come back after a
+orders and the menu for the order screen. Orders are saved with everything else
+(Supabase, or `data/orders.json` without it), so open tickets come back after a
 restart. Order numbers count up per truck and start again at 1 each day.
 
 ## Heng's part: recommendations and analytics
@@ -230,9 +235,8 @@ summary already reads.
 - Save orders and completed sales from Sophie's order workflow.
 - Use `CompletedSale` totals in both the sales summary and Heng's analytics, so
   they always agree.
-- Supabase cloud storage covers the menu and completed sales. Orders and accounts
-  can use the suggested tables in `supabase/schema.sql`. The dev-only RLS policies
-  need tightening once login exists.
+- Supabase cloud storage covers accounts (through Supabase Auth), the menu, orders
+  and completed sales, with row-level security per truck.
 - Additional design pattern: the State pattern on the order lifecycle (in
   `entity/Order`). `MenuState` is unrelated screen data.
 

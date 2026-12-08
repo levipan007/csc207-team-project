@@ -59,6 +59,7 @@ class SupabaseCompletedSalesDataAccessObjectTest {
         assertEquals(3, transport.requests.size());
         assertTrue(transport.requests.get(0).uri().getPath().endsWith("/completed_sales"));
         assertTrue(transport.bodies.get(0).contains("\"truck_id\":\"truck-1\""), transport.bodies.get(0));
+        assertTrue(transport.bodies.get(0).contains("\"order_id\":\"o1\""), "the sale links to its order");
         assertTrue(transport.requests.get(1).uri().getPath().endsWith("/sale_lines"));
         assertTrue(transport.bodies.get(1).contains("\"line_no\":1"), transport.bodies.get(1));
         assertTrue(transport.bodies.get(2).contains("\"line_no\":2"), transport.bodies.get(2));
