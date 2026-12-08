@@ -13,6 +13,7 @@ import use_case.analysis.order_priority.OrderPriorityOutputData;
 import use_case.analysis.order_priority.PrioritizedOrder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrderPriorityAdaptersTest {
@@ -81,6 +82,36 @@ class OrderPriorityAdaptersTest {
         assertEquals("Could not read the orders.", board.getState().getMessage());
         assertEquals("Cook 1st · Waiting to start", board.getState().getTickets().get(0).getPriorityReason());
         assertEquals(1, notified[0]);
+    }
+
+    @Test
+    void refresherRanksOnEveryBoardChangeButIgnoresItsOwnLabels() {
+        OrderBoardViewModel board = boardWith(ticket("placed", 1));
+        int[] ranked = {0};
+        // Like the real presenter, ranking puts labels on the board, which tells the listeners again.
+        OrderPriorityRefresher refresher = new OrderPriorityRefresher(() -> {
+            ranked[0]++;
+            board.notifyStateChanged();
+        });
+        board.addListener(refresher);
+
+        board.notifyStateChanged();
+        board.notifyStateChanged();
+
+        assertEquals(2, ranked[0]);
+    }
+
+    @Test
+    void refresherCanRankAgainAfterAFailedRanking() {
+        int[] ranked = {0};
+        OrderPriorityRefresher refresher = new OrderPriorityRefresher(() -> {
+            ranked[0]++;
+            throw new IllegalStateException("ranking failed");
+        });
+
+        assertThrows(IllegalStateException.class, refresher::stateChanged);
+        assertThrows(IllegalStateException.class, refresher::stateChanged);
+        assertEquals(2, ranked[0]);
     }
 
     @Test
