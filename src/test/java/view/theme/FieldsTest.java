@@ -14,6 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FieldsTest {
     @Test
+    void passwordFieldsHideTypingWithADotTheFontHas() {
+        final javax.swing.JPasswordField field = Fields.style(new javax.swing.JPasswordField());
+        field.setEchoChar('\u25CF');
+        Fields.style(field);
+        assertEquals('\u2022', field.getEchoChar());
+        assertTrue(field.getFont().canDisplay(field.getEchoChar()));
+    }
+
+    @Test
     void theWheelOverAShortTextBoxScrollsTheFormAndALongOneScrollsItselfFirst() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             final JTextArea area = new JTextArea();

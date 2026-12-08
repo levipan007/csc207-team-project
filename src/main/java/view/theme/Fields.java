@@ -24,6 +24,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JPasswordField;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -54,6 +55,11 @@ public final class Fields {
         field.setBackground(Theme.BG_SURFACE);
         field.setOpaque(false);
         field.setBorder(new Outline(field, new Insets(9, 12, 9, 12)));
+        if (field instanceof JPasswordField) {
+            // The macOS look hides passwords with "●", which Host Grotesk doesn't have,
+            // so it showed as missing-character boxes. "•" is in the font.
+            ((JPasswordField) field).setEchoChar('\u2022');
+        }
         repaintOnFocus(field, field);
         return field;
     }
