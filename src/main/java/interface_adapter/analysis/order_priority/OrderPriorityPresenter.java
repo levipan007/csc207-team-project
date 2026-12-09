@@ -13,7 +13,7 @@ import use_case.analysis.order_priority.PrioritizedOrder;
 
 /**
  * Puts each order's place in the cooking queue on its ticket in the shared order board,
- * e.g. "Cook 1st · Already cooking". Tickets that are not in the queue lose their label.
+ * e.g. "Cook 1st". Tickets that are not in the queue lose their label.
  */
 public final class OrderPriorityPresenter implements OrderPriorityOutputBoundary {
     private final OrderBoardViewModel board;
@@ -57,7 +57,7 @@ public final class OrderPriorityPresenter implements OrderPriorityOutputBoundary
     @Override
     public void prepareFailView(String errorMessage) {
         // Keep the tickets but drop their labels: an old label may no longer be true,
-        // e.g. a ticket just marked ready would still say "Already cooking".
+        // e.g. a ticket just marked ready would still say "Cook 1st".
         List<OrderTicketRow> tickets = new ArrayList<>();
         for (OrderTicketRow ticket : board.getState().getTickets()) {
             tickets.add(ticket.withPriority(0, ""));
@@ -68,10 +68,9 @@ public final class OrderPriorityPresenter implements OrderPriorityOutputBoundary
         publish(state);
     }
 
-    /** "Cook 1st · Already cooking" or "Cook 2nd · Waiting to start". */
+    /** "Cook 1st", "Cook 2nd", ... The lane already shows whether an order is cooking. */
     static String label(PrioritizedOrder order) {
-        String reason = order.isAlreadyCooking() ? "Already cooking" : "Waiting to start";
-        return "Cook " + ordinal(order.getRank()) + " · " + reason;
+        return "Cook " + ordinal(order.getRank());
     }
 
     /** 1st, 2nd, 3rd, 4th, ..., 11th, 12th, 13th, ..., 21st, 22nd, ... */

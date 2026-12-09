@@ -144,6 +144,13 @@ public final class Fields {
             public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
                 // The combo's own background shows through; no highlight block.
             }
+
+            @Override
+            public void paintCurrentValue(Graphics g, Rectangle bounds, boolean hasFocus) {
+                // When focused, the basic UI repaints the value in the list's selection
+                // colour (white), so it vanished on our white field. The outline shows focus.
+                super.paintCurrentValue(g, bounds, false);
+            }
         });
         combo.setFont(Theme.medium(14));
         combo.setForeground(Theme.TEXT_PRIMARY);
